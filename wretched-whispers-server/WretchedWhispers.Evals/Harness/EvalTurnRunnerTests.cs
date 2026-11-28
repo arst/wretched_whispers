@@ -47,13 +47,13 @@ public class EvalTurnRunnerTests
         for (var turn = 1; turn <= 6; turn++)
             Assert.Null((await host.CreateTurnRunner().RunTurnAsync("I look around.", ct)).Error);
         Assert.Equal(0, await HourAsync());
-        Assert.DoesNotContain("slipped by", client.Instructions[^1]);
+        Assert.DoesNotContain("slipped by", client.GameStates[^1]);
 
         var seventh = await host.CreateTurnRunner().RunTurnAsync("I look around.", ct);
 
         Assert.Null(seventh.Error);
         Assert.Equal(1, await HourAsync());
-        Assert.Contains("An hour has slipped by", client.Instructions[^1]);
+        Assert.Contains("An hour has slipped by", client.GameStates[^1]);
         Assert.Equal(1, seventh.Delta?.HoursElapsed);
     }
 
@@ -163,8 +163,8 @@ public class EvalTurnRunnerTests
             "I bring my staff down on the snarling dog!", TestContext.Current.CancellationToken);
 
         Assert.Null(outcome.Error);
-        Assert.Contains("Plague Priest — HP 4/", client.Instructions[0]);
-        Assert.Contains("Grave Hound — HP 3/", client.Instructions[0]);
+        Assert.Contains("Plague Priest — HP 4/", client.GameStates[0]);
+        Assert.Contains("Grave Hound — HP 3/", client.GameStates[0]);
         var round = Assert.Single(outcome.Calls);
         Assert.Equal("ResolveCombatRound", round.Name);
         using var args = JsonDocument.Parse(round.Arguments!);
