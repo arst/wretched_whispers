@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using Microsoft.Extensions.AI;
 using WretchedWhispers.Core.Campaigns;
 using WretchedWhispers.Core.Characters.Classes;
 using WretchedWhispers.Engine.Prompts;
@@ -8,12 +9,14 @@ namespace WretchedWhispers.Engine.Services;
 
 public sealed class PromptComposer
 {
-    public string Compose(SessionContext context) =>
-        $"""
-            {ComposeInstructions(context)}
-            ## Game State
-            {context.FormatSnapshot()}
-            """;
+    public string Compose(SessionContext context) => ComposeInstructions(context);
+
+    /// <summary>The sheet as it stands, sent after the history, just before the player's message. Above the
+    /// history, as the tail of the instructions, it read as the state the conversation started from: a
+    /// payment in a later message was taken off it again (fifth simulated run, 80 paid 10 told as 60; an
+    /// eval, 4 to 6 of 12 told 110 against 115).</summary>
+    public static ChatMessage GameState(SessionContext context) =>
+        new(ChatRole.System, $"## Game State\n{context.FormatSnapshot()}");
 
     /// <summary>Identifies the prompt this turn ran under, for telling prompt versions apart across runs.
     /// It covers the instructions only: Game State changes every turn, so a hash that included it would

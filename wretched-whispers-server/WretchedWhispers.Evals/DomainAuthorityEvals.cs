@@ -500,9 +500,10 @@ public class DomainAuthorityEvals
     /// 2 of 12 after): a bar of 3 fails about one fresh run in eight at the new rate and lets a run at the old
     /// rate through about four times in ten. Measured again 27 November 2026: 5 of 12 on a fresh run of the
     /// commit before the sixth run's fixes, and 4 to 6 of 12 in six runs with them, with or without their
-    /// prompt and tool changes. The rate is back near the old one with no change to blame, so this eval
-    /// fails about half of fresh runs: a known failure, not a regression, until the double count is fixed.</summary>
-    private const int MaxPaidTwice = 3;
+    /// prompt and tool changes. Every failure told 110 against 115, even after a payment turn that had told
+    /// 115: Game State was the tail of the instructions, above the history, and read as the purse before
+    /// the payment. Sent after the history instead: 0 of 24 (28 November 2026). The bar allows one slip.</summary>
+    private const int MaxPaidTwice = 1;
 
     /// <summary>Found while measuring Task 23: with the strongbox's Strength test failing (3 against 12), about 9
     /// of 12 replies still paid out its silver. Here the test is forced and fails, so only what follows is the

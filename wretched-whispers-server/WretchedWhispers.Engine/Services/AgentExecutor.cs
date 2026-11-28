@@ -74,7 +74,7 @@ public sealed class AgentExecutor(
         // Taken now: the turn's tools may move the stage before the trace is written.
         var promptVersion = promptComposer.VersionHash(sessionContext);
         var agent = CreateAgent(tools, instructions);
-        var messages = new List<ChatMessage>(history) { new(ChatRole.User, playerMessage) };
+        var messages = new List<ChatMessage>(history) { PromptComposer.GameState(sessionContext), new(ChatRole.User, playerMessage) };
         _metrics.Reset();
 
         // Out-of-band and first: what this turn sends the model, recorded before anything can fail.
