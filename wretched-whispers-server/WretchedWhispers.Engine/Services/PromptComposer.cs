@@ -14,16 +14,19 @@ public sealed class PromptComposer
     /// <summary>The sheet as it stands, sent after the history, just before the player's message. Above the
     /// history, as the tail of the instructions, it read as the state the conversation started from: a
     /// payment in a later message was taken off it again (fifth simulated run, 80 paid 10 told as 60; an
-    /// eval, 4 to 6 of 12 told 110 against 115).</summary>
+    /// eval, 4 to 6 of 12 told 110 against 115). The closing reminder follows it, so it is still the last
+    /// thing read before the player's message: after Game State instead, answers turned to rules talk and
+    /// a found scroll was told as taken with no tool (an eval each, against main on fresh samples).</summary>
     public static ChatMessage GameState(SessionContext context) =>
-        new(ChatRole.System, $"## Game State\n{context.FormatSnapshot()}");
+        new(ChatRole.System, $"## Game State\n{context.FormatSnapshot()}\n{NarratorPersona.ClosingReminder}");
 
     /// <summary>Identifies the prompt this turn ran under, for telling prompt versions apart across runs.
-    /// It covers the instructions only: Game State changes every turn, so a hash that included it would
+    /// It covers the instructions and the closing reminder: Game State changes every turn, so a hash that included it would
     /// differ on almost every turn and identify nothing. Two turns in the same stage, difficulty and class
     /// share a hash for as long as the prompt text is unchanged.</summary>
     public string VersionHash(SessionContext context) =>
-        Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(ComposeInstructions(context))));
+        Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(
+            ComposeInstructions(context) + NarratorPersona.ClosingReminder)));
 
     /// <summary>Everything the narrator is told apart from Game State.</summary>
     private static string ComposeInstructions(SessionContext context)
@@ -40,8 +43,6 @@ public sealed class PromptComposer
             ## Difficulty
             {toneNote}
             {ComposeClassSection(context)}
-            {NarratorPersona.ClosingReminder}
-
             """;
     }
 

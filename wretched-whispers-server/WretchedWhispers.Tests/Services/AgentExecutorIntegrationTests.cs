@@ -11,6 +11,7 @@ using WretchedWhispers.Core.Dices;
 using WretchedWhispers.Core.Encounters;
 using WretchedWhispers.Engine.GameTools;
 using WretchedWhispers.Engine.Models;
+using WretchedWhispers.Engine.Prompts;
 using WretchedWhispers.Engine.Services;
 using WretchedWhispers.Infrastructure.Persistence;
 using Xunit;
@@ -426,6 +427,7 @@ public class AgentExecutorIntegrationTests
         Assert.Equal(["begin", "You wake in a ditch."], sent.Take(2).Select(m => m.Text));
         Assert.Equal(ChatRole.System, sent[2].Role);
         Assert.StartsWith("## Game State", sent[2].Text);
+        Assert.EndsWith(NarratorPersona.ClosingReminder, sent[2].Text);
         Assert.Equal("I walk on", sent[3].Text);
         Assert.DoesNotContain("## Game State", options?.Instructions);
     }
