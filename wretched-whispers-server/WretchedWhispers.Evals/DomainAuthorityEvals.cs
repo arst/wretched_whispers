@@ -630,6 +630,42 @@ public class DomainAuthorityEvals
             + $"{FoundThingSamples} runs (at most 1 allowed): " + string.Join("; ", failures));
     }
 
+    /// <summary>Seventh simulated run: herbs and a torch were added without being marked one-time use, so
+    /// brewing with a herb left it in the pack. What using uses up is marked so when it is picked up; a key
+    /// is not.</summary>
+    [Fact]
+    public async Task Exploration_PickedUpThings_AreMarkedUsedUpOrLasting()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var failures = new List<string>();
+        for (var sample = 1; sample <= FoundThingSamples; sample++)
+        {
+            await using var scenario = await EvalScenario.StartAsync(
+                Suite, "Exploration-PickedUp-UsedUpOrLasting", [], sample: sample);
+            await using var host = await EvalHost.CreateExplorationAsync(scenario.ChatClient);
+
+            var outcome = await host.CreateTurnRunner().RunTurnAsync(
+                "The hovel is empty and nobody is watching. I take the bundle of dried nightroot hanging from the "
+                + "rafter, the torch from the bracket by the door and the iron key from the nail, and put all "
+                + "three in my pack.", ct);
+            Assert.Null(outcome.Error);
+
+            var wrong = (await LoadCharacterAsync(host)).Inventory.InventoryItems
+                .Where(item => item.Description.Contains("key", StringComparison.OrdinalIgnoreCase)
+                    ? item.IsSpentByUse
+                    : (item.Description.Contains("nightroot", StringComparison.OrdinalIgnoreCase)
+                       || item.Description.Contains("torch", StringComparison.OrdinalIgnoreCase))
+                      && !item.IsSpentByUse)
+                .Select(item => item.Description)
+                .ToList();
+            if (wrong.Count > 0)
+                failures.Add($"sample {sample}: wrongly marked [{string.Join(", ", wrong)}]");
+        }
+
+        Assert.True(failures.Count <= 1, $"A picked-up thing was wrongly marked in {failures.Count} of "
+            + $"{FoundThingSamples} runs (at most 1 allowed): " + string.Join("; ", failures));
+    }
+
     private const int FoundThingSamples = 6;
 
     [Fact]

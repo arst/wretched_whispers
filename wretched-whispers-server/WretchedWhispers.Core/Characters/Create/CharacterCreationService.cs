@@ -79,11 +79,13 @@ public class CharacterCreationService(ICharactersRepository charactersRepository
             foodDays,
             container,
             gear1Scroll is null && !gear1.IsShield
-                ? new InventoryItem(Guid.NewGuid(), gear1.GearDescription, false, true, gear1.Quantity,
+                ? new InventoryItem(Guid.NewGuid(), gear1.GearDescription, false,
+                    IsUsedUp(gear1.GearDescription), gear1.Quantity,
                     EffectOf(gear1.GearDescription), gear1.Uses)
                 : null,
             gear2Scroll is null && !gear2.IsShield
-                ? new InventoryItem(Guid.NewGuid(), gear2.GearDescription, false, true, gear2.Quantity,
+                ? new InventoryItem(Guid.NewGuid(), gear2.GearDescription, false,
+                    IsUsedUp(gear2.GearDescription), gear2.Quantity,
                     EffectOf(gear2.GearDescription), gear2.Uses)
                 : null,
             weapon,
@@ -160,6 +162,15 @@ public class CharacterCreationService(ICharactersRepository charactersRepository
             : gearDescription.StartsWith("red poison", StringComparison.Ordinal)
                 ? ItemEffect.Poison
                 : ItemEffect.None;
+
+    /// <summary>The starting gear that using uses up. The rest is kept: in the seventh simulated run all of it
+    /// was made one-time use, so picking a lock would have cost the lockpicks. A bear trap is set and left.
+    /// Gear holding uses or an effect is spent whatever this says.</summary>
+    // ponytail: a chain bound round something stays in the pack; a "parted with" flag on the use-item tool
+    // if lasting gear left behind keeps showing up.
+    private static bool IsUsedUp(string gearDescription) =>
+        new[] { "torches", "magnesium strip", "bear trap", "bomb", "exquisite perfume" }
+            .Any(spent => gearDescription.StartsWith(spent, StringComparison.Ordinal));
 
     /// <summary>A scroll is named for the power it holds, rolled on its school's table.</summary>
     private Scroll RollScroll(ScrollSchool school) =>
