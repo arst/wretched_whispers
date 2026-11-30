@@ -60,6 +60,11 @@ public class InventoryItem
 
     public ItemEffect Effect { get; }
 
+    /// <summary>Whether using it spends it. A knife that cuts, a key that turns or a token set down is kept: in
+    /// the sixth simulated run each of those was gone from the pack after one use. An item that heals or
+    /// poisons is spent whatever its flag says: a jar of salve was bought marked lasting.</summary>
+    [JsonIgnore] public bool IsSpentByUse => IsOneTimeUse || Uses is not null || Effect is not ItemEffect.None;
+
     public void Add(int amount)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(amount);

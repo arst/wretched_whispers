@@ -139,7 +139,7 @@ public sealed partial class CharacterTools(
         return CreateCharacterDto(character);
     }
 
-    [Description("Use, consume, spend, or throw ONE of an item the character carries (a lantern hurled, a potion drunk, a torch spent, rope used up). Identify it by the description shown in Game State. One unit is used, or one use of an item that has uses; the item is removed when the last is gone, and a healing item heals -- the result says by how much. Call this whenever the fiction consumes an item so the inventory stays true — never merely narrate an item as used up. Food on the sheet is eaten the same way: name it 'food' and one day of it is spent. The result's effect says what the item did to the character; it did nothing more.")]
+    [Description("Use, consume, spend, or throw ONE of an item the character carries (a lantern hurled, a potion drunk, a torch spent, rope used up). Identify it by the description shown in Game State. One unit is used, or one use of an item that has uses; the item is removed when the last is gone, and a healing item heals -- the result says by how much. An item that is not one-time use and does nothing to the character (a knife, a key, a token) is kept. Call this whenever the fiction consumes an item so the inventory stays true — never merely narrate an item as used up. Food on the sheet is eaten the same way: name it 'food' and one day of it is spent. The result's effect says what the item did to the character; it did nothing more.")]
     [GameTool(SessionStage.Exploration, SessionStage.Combat, SessionStage.Resolution)]
     public async Task<ItemUseOutcomeDto> UseItemFromCharacterInventory(
         [Description("Description of the inventory item to use, exactly as shown in Game State")] string itemDescription,
@@ -167,8 +167,11 @@ public sealed partial class CharacterTools(
 
     /// <summary>What is left of an item after one use, in words. Sixth simulated run: gravebloom x2, one used,
     /// was told "quantity 0" for two turns against a sheet that said x1.</summary>
+    // ponytail: a lasting item the story destroys (a lantern hurled) stays on the sheet unless the narrator
+    // sells it at 0, which a fight does not allow; a flag on this tool if that starts to matter.
     private static string Left(InventoryItem item) => (item.Quantity, item.Uses) switch
     {
+        _ when !item.IsSpentByUse => $"{item.Description}: kept, using it does not use it up.",
         ( <= 0, _) => $"{item.Description}: none left, gone from the pack.",
         (_, { } uses) => $"{item.Description}: {uses} {(uses == 1 ? "use" : "uses")} left.",
         var (quantity, _) => $"{item.Description}: {quantity} left."
