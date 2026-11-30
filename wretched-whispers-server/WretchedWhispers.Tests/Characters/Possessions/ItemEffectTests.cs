@@ -147,4 +147,32 @@ public class ItemEffectTests : TestBase
 
         Assert.Empty(hero.Inventory.InventoryItems);
     }
+
+    /// <summary>Sixth simulated run: a rusty knife cut a strip of cloth and was gone from the pack; a brass
+    /// token set on the ground went the same way.</summary>
+    [Fact]
+    public void UseItem_AnItemNotUsedUpByUse_IsKept()
+    {
+        var hero = WoundedHero(wounds: 0);
+        var knife = new InventoryItem(Guid.NewGuid(), "rusty knife", false, isOneTimeUse: false);
+        hero.AddItem(knife);
+
+        hero.UseItem(knife.Id, Dice);
+
+        Assert.Equal(1, knife.Quantity);
+    }
+
+    /// <summary>Sixth simulated run: a jar of salve was bought marked as lasting; it heals, so it is spent.</summary>
+    [Fact]
+    public void UseItem_AHealingItemMarkedLasting_IsStillSpent()
+    {
+        SetupDiceRolls(0, 3);
+        var hero = WoundedHero(wounds: 0);
+        var salve = new InventoryItem(Guid.NewGuid(), "jar of salve", false, isOneTimeUse: false, effect: ItemEffect.Heal);
+        hero.AddItem(salve);
+
+        hero.UseItem(salve.Id, Dice);
+
+        Assert.Empty(hero.Inventory.InventoryItems);
+    }
 }

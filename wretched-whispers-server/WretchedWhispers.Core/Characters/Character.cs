@@ -462,7 +462,7 @@ public sealed class Character
 
         var item = Inventory.InventoryItems.FirstOrDefault(i => i.Id == itemId)
             ?? throw new InvalidOperationException($"Item with id {itemId} is not in the inventory");
-        Inventory.ConsumeItem(itemId);
+        if (item.IsSpentByUse) Inventory.ConsumeItem(itemId);
 
         if (item.Effect is ItemEffect.Poison && swallowed)
         {

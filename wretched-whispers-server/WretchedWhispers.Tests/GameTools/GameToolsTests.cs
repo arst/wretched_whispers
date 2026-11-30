@@ -129,7 +129,7 @@ public class GameToolsTests
 
     private static InventoryItem Carry(Character hero, string description, int quantity = 1)
     {
-        var item = new InventoryItem(Guid.NewGuid(), description, false, false, quantity);
+        var item = new InventoryItem(Guid.NewGuid(), description, false, true, quantity);
         hero.AddItem(item);
         return item;
     }
@@ -221,6 +221,16 @@ public class GameToolsTests
             (await CharacterTools().UseItemFromCharacterInventory("gravebloom")).Effect);
         Assert.EndsWith(" medicine chest: 1 use left.",
             (await CharacterTools().UseItemFromCharacterInventory("medicine chest x1, 2 uses left")).Effect);
+    }
+
+    [Fact]
+    public async Task UseItem_OfAnItemNotUsedUp_SaysItIsKept()
+    {
+        var hero = HeroInSession();
+        hero.AddItem(new InventoryItem(Guid.NewGuid(), "rusty knife", false, false));
+
+        Assert.Contains("rusty knife: kept",
+            (await CharacterTools().UseItemFromCharacterInventory("rusty knife")).Effect);
     }
 
     [Fact]
