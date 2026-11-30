@@ -11,6 +11,7 @@ using WretchedWhispers.Core.Dices;
 using WretchedWhispers.Core.Encounters;
 using WretchedWhispers.Engine.GameTools;
 using WretchedWhispers.Engine.Models;
+using WretchedWhispers.Engine.Prompts;
 using WretchedWhispers.Engine.Services;
 using WretchedWhispers.Infrastructure.Persistence;
 using Xunit;
@@ -405,6 +406,30 @@ public class AgentExecutorIntegrationTests
         var roll = request["tools"]!.AsArray().Single(t => t!["name"]!.GetValue<string>() == "Roll")!;
         Assert.False(string.IsNullOrWhiteSpace(roll["description"]!.GetValue<string>()));
         Assert.Equal("object", roll["parameters"]!["type"]!.GetValue<string>());
+    }
+
+    /// <summary>Game State above the history read as the state before it: a payment in the history was taken
+    /// off it again. After the history, it is the sheet as it stands when the player speaks.</summary>
+    [Fact]
+    public async Task GameState_IsSentAfterTheHistory_JustBeforeThePlayersMessage()
+    {
+        var (tools, ctx) = ExplorationToolsAndContext();
+        var client = new ScriptedChatClient(ChatResponses.Text("The road goes on."));
+        List<ChatMessage> history =
+        [
+            new(ChatRole.User, "begin"),
+            new(ChatRole.Assistant, "You wake in a ditch.") { AuthorName = "Game_Master" },
+        ];
+
+        await RunAsync(CreateExecutor(client, history), tools, ctx, "I walk on");
+
+        var (sent, options) = client.Requests[0];
+        Assert.Equal(["begin", "You wake in a ditch."], sent.Take(2).Select(m => m.Text));
+        Assert.Equal(ChatRole.System, sent[2].Role);
+        Assert.StartsWith("## Game State", sent[2].Text);
+        Assert.EndsWith(NarratorPersona.ClosingReminder, sent[2].Text);
+        Assert.Equal("I walk on", sent[3].Text);
+        Assert.DoesNotContain("## Game State", options?.Instructions);
     }
 
     [Fact]

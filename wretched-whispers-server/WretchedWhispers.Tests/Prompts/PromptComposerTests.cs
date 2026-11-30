@@ -95,7 +95,7 @@ public class PromptComposerTests : TestBase
         wounded.Character.SufferConsequence(
             ChallengeConsequence.Minor, DifficultyPresets.For(Difficulty.Grim), Dice);
 
-        Assert.NotEqual(_composer.Compose(healthy), _composer.Compose(wounded));
+        Assert.NotEqual(PromptComposer.GameState(healthy).Text, PromptComposer.GameState(wounded).Text);
         Assert.Equal(_composer.VersionHash(healthy), _composer.VersionHash(wounded));
         Assert.Matches("^[0-9a-f]{64}$", _composer.VersionHash(healthy));
     }
