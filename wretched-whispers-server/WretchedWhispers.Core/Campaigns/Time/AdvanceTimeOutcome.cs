@@ -6,7 +6,11 @@ namespace WretchedWhispers.Core.Campaigns.Time;
 public record AdvanceTimeOutcome(
     List<string> Miseries, bool IsWorldEnded, bool IsNewDawn, int OmensRefreshed = 0,
     int HpHealed = 0, int DamageTaken = 0, int? CurrentHp = null, string? NewInjury = null, bool IsDead = false,
-    int Day = 0, int Hour = 0)
+    int Day = 0, int Hour = 0,
+    // After a rest: the omens and scroll castings as they stand, in words. Seventh simulated run: eight
+    // hours' sleep before any dawn left 0 of 2 castings, and the reply said "your scroll castings are
+    // restored ... 2/2". Castings are rolled at dawn, and nothing here said so.
+    string? OmensAndCastings = null)
 {
     /// <summary>Dead or broken by a rest taken while infected, in words, as the first thing in the
     /// result. See <see cref="FateWords"/>.</summary>

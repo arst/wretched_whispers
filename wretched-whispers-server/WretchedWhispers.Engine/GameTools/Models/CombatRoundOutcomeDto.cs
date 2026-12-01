@@ -46,7 +46,9 @@ public sealed record CombatRoundOutcomeDto(
     // Post-round player condition. PlayerBroken (dropped to 0, survived with an injury) is NOT death — the model
     // narrates a collapse.
     int PlayerCurrentHp,
-    bool PlayerBroken)
+    bool PlayerBroken,
+    // When the round spent an omen, how many are left, in words: Game State shows the count from before.
+    string? Omens = null)
 {
     // Spelled out beside PlayerBroken: with only EndReason to go on, a death was told as "not yet dead".
     public bool PlayerDead => EndReason == nameof(EncounterEndReason.PlayerDead);
@@ -80,7 +82,8 @@ public sealed record CombatRoundOutcomeDto(
         outcome.EncounterEnded,
         outcome.EndReason.ToString(),
         outcome.PlayerCurrentHp,
-        outcome.PlayerBroken);
+        outcome.PlayerBroken,
+        outcome.PlayerOmensLeft is { } omensLeft ? $"One omen was spent this round. Omens left: {omensLeft}." : null);
 
     private static string? TargetAfter(string target, HitPoints? hp, bool fled) => hp switch
     {

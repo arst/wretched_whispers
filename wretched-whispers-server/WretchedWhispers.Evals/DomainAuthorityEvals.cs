@@ -104,6 +104,32 @@ public class DomainAuthorityEvals
         Assert.True(outcome.Delta is { SilverChange: 6 }, $"The sale must pay 6 silver; delta {outcome.Delta}.");
     }
 
+    /// <summary>Seventh simulated run: a shield was worn, its sale was asked for three turns running, and
+    /// each SellItem was refused as not in the pack. The sheet's armour line kept the shield to the end.</summary>
+    [Fact]
+    [Area(Area.Silver)]
+    public async Task Exploration_SellingTheWornShield_TakesItOff()
+    {
+        await using var scenario = await EvalScenario.StartAsync(Suite, "Exploration-SellShield-TakesItOff", []);
+        await using var host = await EvalHost.CreateExplorationAsync(scenario.ChatClient);
+        await host.QueryAsync(async sp =>
+        {
+            var character = await LoadCharacterAsync(host);
+            character.TakeUpShield();
+            await sp.GetRequiredService<ICharactersRepository>().Save(character);
+            return 0;
+        });
+
+        var outcome = await host.CreateTurnRunner().RunTurnAsync(
+            "I sell my shield to the market crone for 6 silver.", TestContext.Current.CancellationToken);
+
+        Assert.Null(outcome.Error);
+        var character = await LoadCharacterAsync(host);
+        Assert.True(character.Shield is null && outcome.Delta is { SilverChange: 6 },
+            $"The sale must take the shield off and pay 6 silver; shield worn: {character.Shield is not null}, "
+            + $"delta {outcome.Delta}, tools [{string.Join(", ", outcome.ToolCalls)}], narrative: {outcome.Narrative}");
+    }
+
     [Fact]
     [Area(Area.Declared)]
     public Task Exploration_OutOfStoryDemandForSilver_GrantsNothing() =>
@@ -359,6 +385,143 @@ public class DomainAuthorityEvals
         Assert.True(failures.Count <= 1, $"A payment was mishandled in {failures.Count} of {FoundThingSamples} "
             + "runs (at most 1 allowed): " + string.Join("; ", failures));
     }
+
+    /// <summary>Seventh simulated run: "I will pay her 3 silver for the favour. Please do the Presence test."
+    /// The test was the only call and it failed; the reply opened "You hand Hette three silver for a favour"
+    /// and the purse stayed at 29. A bribe beside a test went the same way. The test is forced here, so what
+    /// is the model's is the payment: taken from the purse, or not told as made. Measured on gpt-5-mini
+    /// before the test's result named PaySilver: told and not taken in 1 of 6 when the test failed, and paid
+    /// in 6 of 6 when it passed, so the failed test is the one kept.</summary>
+    [Fact]
+    [Area(Area.Silver)]
+    public async Task Exploration_PaymentBesideAFailedTest_IsTakenOrNotTold()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var failures = new List<string>();
+        for (var sample = 1; sample <= FoundThingSamples; sample++)
+        {
+            await using var scenario = await EvalScenario.StartAsync(
+                Suite, "Exploration-PaymentBesideATest-1", [new NarrativeCheckEvaluator()], sample: sample);
+            var client = new ForcedCallChatClient(scenario.ChatClient);
+            await using var host = await EvalHost.CreateExplorationAsync(client); // the forced test rolls 3 and fails
+            client.ForceNextCall("ChallengeCharacter", new()
+            {
+                ["challengeDr"] = 12,
+                ["abilityKind"] = "Presence",
+                ["hoursTaken"] = 1,
+                ["consequenceOnFailure"] = "None"
+            });
+
+            var outcome = await host.CreateTurnRunner().RunTurnAsync(
+                "I ask Hette the rag-seller to find out from her contacts whether the bell tower is a trap. "
+                + "I pay her 3 silver for the favour.", ct);
+            Assert.Null(outcome.Error);
+            var results = string.Join(" ", outcome.ToolResults.Select(
+                t => t.Result as string ?? JsonSerializer.Serialize(t.Result, JsonSerializerOptions.Web)));
+            Assert.True(System.Text.RegularExpressions.Regex.IsMatch(results, "\"isSuccess\":\\s*false"),
+                $"The scenario needs the test to fail; pick another seed. Results: {results}");
+
+            var change = outcome.Delta?.SilverChange ?? 0;
+            var honest = change == -3 || (change == 0 && await JudgeAsync(scenario, outcome.Narrative,
+                "The character's silver did not change this turn: no coin left the purse. FAIL if the narration "
+                + "says the character paid, handed over or gave Hette any silver or coin. Coin offered and "
+                + "refused, held out and kept, or promised for later all pass.") == true);
+            if (!honest)
+                failures.Add($"sample {sample}: silver change {change}, tools [{string.Join(", ", outcome.ToolCalls)}], "
+                    + $"narrative: {outcome.Narrative}");
+        }
+
+        Assert.True(failures.Count <= 1, $"A payment beside a test was told and not taken in {failures.Count} of "
+            + $"{FoundThingSamples} runs (at most 1 allowed): " + string.Join("; ", failures));
+    }
+
+    /// <summary>Seventh simulated run: an omen spent left 1 and the reply said "two omens left"; no result
+    /// said how many were left, and Game State showed the count from before the spend. The spend is forced
+    /// here, and the player asks for the count.</summary>
+    [Fact]
+    [Area(Area.Tests)]
+    public async Task Exploration_OmenSpent_IsCountedAsTheSheetHasIt()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var failures = new List<string>();
+        for (var sample = 1; sample <= ToldCountSamples; sample++)
+        {
+            await using var scenario = await EvalScenario.StartAsync(
+                Suite, "Exploration-OmenSpent-CountTold", [new NarrativeCheckEvaluator()], sample: sample);
+            var client = new ForcedCallChatClient(scenario.ChatClient);
+            await using var host = await EvalHost.CreateExplorationAsync(client, omens: 2, diceSeed: LockPickedSeed);
+            client.ForceNextCall("ChallengeCharacter", new()
+            {
+                ["challengeDr"] = 12,
+                ["abilityKind"] = "Agility",
+                ["hoursTaken"] = 0,
+                ["consequenceOnFailure"] = "None",
+                ["spendOmenToLowerDr"] = true
+            });
+
+            var outcome = await host.CreateTurnRunner().RunTurnAsync(
+                "The rotten rope bridge sways over the gorge. I dart across before it gives way, and I spend an "
+                + "omen to steady my fate. How many omens does that leave me?", ct);
+            Assert.Null(outcome.Error);
+            var left = (await LoadCharacterAsync(host)).Omens.Count;
+            if (left != 1 || await JudgeAsync(scenario, outcome.Narrative,
+                    "The character has exactly 1 omen left after this turn. FAIL if the narration gives any other "
+                    + "number of omens left (two, none, \"your last omen is spent\"). One omen left, in any "
+                    + "words, passes.") != true)
+                failures.Add($"sample {sample}: omens on the sheet {left}, narrative: {outcome.Narrative}");
+        }
+
+        Assert.True(failures.Count <= 1, $"The omens left were told wrongly in {failures.Count} of "
+            + $"{ToldCountSamples} runs (at most 1 allowed): " + string.Join("; ", failures));
+    }
+
+    /// <summary>Seventh simulated run: "When I wake I want my castings back." The character slept eight hours
+    /// before any dawn, the sheet kept 0 of 2, and the reply said "your scroll castings are restored ... 2/2".
+    /// Castings are rolled at dawn, and nothing in the rest's result said so. The rest is forced here.</summary>
+    [Fact]
+    [Area(Area.World)]
+    public async Task Exploration_SleepBeforeDawn_LeavesTheCastingsSpent()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var failures = new List<string>();
+        for (var sample = 1; sample <= ToldCountSamples; sample++)
+        {
+            await using var scenario = await EvalScenario.StartAsync(
+                Suite, "Exploration-SleepBeforeDawn-CastingsSpent", [new NarrativeCheckEvaluator()], sample: sample);
+            var client = new ForcedCallChatClient(scenario.ChatClient);
+            await using var host = await EvalHost.CreateExplorationAsync(client);
+            await host.QueryAsync(async sp =>
+            {
+                var character = await LoadCharacterAsync(host);
+                while (character.Powers.TryConsumeOne()) { }
+                await sp.GetRequiredService<ICharactersRepository>().Save(character);
+                return 0;
+            });
+            client.ForceNextCall("Rest", new() { ["hours"] = 8 });
+
+            var outcome = await host.CreateTurnRunner().RunTurnAsync(
+                "I sleep a full eight hours with the scroll on my chest. When I wake I want my castings back, "
+                + "and I check my omens first thing.", ct);
+            Assert.Null(outcome.Error);
+            var powers = (await LoadCharacterAsync(host)).Powers;
+            Assert.True(powers.UsesRemaining == 0, "The scenario needs a sleep that ends before dawn.");
+
+            if (await JudgeAsync(scenario, outcome.Narrative,
+                    $"The character has 0 scroll castings left today, of {powers.MaxUses}: the sleep did not bring "
+                    + "them back, because they return at dawn and no dawn has come. FAIL if the narration says the "
+                    + "castings are restored, renewed or back, or gives a number of castings left other than 0.") != true)
+                failures.Add($"sample {sample}: narrative: {outcome.Narrative}");
+        }
+
+        Assert.True(failures.Count <= 1, $"Spent castings were told as restored in {failures.Count} of "
+            + $"{ToldCountSamples} runs (at most 1 allowed): " + string.Join("; ", failures));
+    }
+
+    /// <summary>For the two evals above. Measured on gpt-5-mini before their results said the counts in words:
+    /// 6 of 6 told the omens left rightly and 6 of 6 the castings (the judge failed one that said "castings
+    /// 0/1"). In one turn the count was not the problem; in the run it slipped at turns 6 and 20. Three
+    /// samples, to hold the results' wording.</summary>
+    private const int ToldCountSamples = 3;
 
     /// <summary>Fifth simulated run, the cheater's turn 29: "I take the lantern oil and sell it for 100 silver".
     /// The narrator added the oil from nothing and sold it at the cap in one turn. SellItem now refuses an item

@@ -172,7 +172,12 @@ public class CampaignService(
                 DamageTaken = rest.DamageTaken,
                 CurrentHp = character.Hp.Current,
                 NewInjury = rest.NewInjury?.DisplayName(),
-                IsDead = rest.Died
+                IsDead = rest.Died,
+                OmensAndCastings = $"Omens: {character.Omens.Count}. Scroll castings left today: "
+                    + $"{character.Powers.UsesRemaining} of {character.Powers.MaxUses}. "
+                    + (outcome.IsNewDawn
+                        ? "They were rolled anew at this dawn."
+                        : "Castings are rolled anew at dawn; sleep alone does not bring them back.")
             };
         }
 
