@@ -33,7 +33,9 @@ public sealed record CombatRoundOutcome(
     bool PlayerBroken,
     // What is left of the adversary the player attacked, after the whole round (its morale included).
     HitPoints? PlayerAttackTargetHp = null,
-    bool PlayerAttackTargetFled = false);
+    bool PlayerAttackTargetFled = false,
+    // The omens left when the round spent one; null when it spent none.
+    int? PlayerOmensLeft = null);
 
 /// <summary>What a scroll did to one adversary of the fight in progress.</summary>
 public sealed record ScrollHit(string AdversaryName, int Damage, bool Killed);

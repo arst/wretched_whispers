@@ -513,7 +513,7 @@ public sealed class Character
     }
 
     /// <summary>Sells the weapon in hand. What is left is what the class was born with, or whatever comes
-    /// to hand. ponytail: weapon only; armor and shield when a game needs them sold.</summary>
+    /// to hand. ponytail: weapon and shield only; armor when a game needs it sold.</summary>
     public void SellWeapon(int price)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(price);
@@ -522,6 +522,16 @@ public sealed class Character
         if (Weapon.Kind is WeaponKind.Fangs or WeaponKind.Claws or WeaponKind.Improvised)
             throw new InvalidOperationException($"{Weapon.Kind} is not a weapon anyone would buy.");
         Weapon = Weapon.Create(ClassPresets.For(Class).NaturalWeapon ?? WeaponKind.Improvised);
+        Silver += price;
+    }
+
+    /// <summary>Sells or gives away the shield on the arm.</summary>
+    public void SellShield(int price)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(price);
+        RequireWithinTheCap(price);
+        if (Shield is null) throw new InvalidOperationException("The character wears no shield.");
+        Shield = null;
         Silver += price;
     }
 

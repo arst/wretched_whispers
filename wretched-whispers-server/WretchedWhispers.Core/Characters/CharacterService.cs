@@ -33,7 +33,8 @@ public class CharacterService(ICharactersRepository charactersRepository, Dice d
             await charactersRepository.Save(character, ct);
 
         return new ChallengeResult(
-            outcome, consequence.Damage, character.IsDead, character.Hp.Current, consequence.Injury);
+            outcome, consequence.Damage, character.IsDead, character.Hp.Current, consequence.Injury,
+            spendOmenToLowerDr ? character.Omens.Count : null);
     }
 
     /// <summary>Uses one unit of an item the character carries and saves the result. Takes the loaded

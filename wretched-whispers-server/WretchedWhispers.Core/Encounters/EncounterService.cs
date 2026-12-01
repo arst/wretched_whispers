@@ -98,6 +98,7 @@ public class EncounterService(
             throw new InvalidOperationException("The character is dead: there is no round to resolve.");
         if (omenUse is not CombatOmenUse.None && character.Omens.Count == 0)
             throw new InvalidOperationException("No omens remaining.");
+        var omensBefore = character.Omens.Count;
 
         AttackOutcome? playerAttack = null;
         Adversary? attacked = null;
@@ -174,7 +175,8 @@ public class EncounterService(
             playerAttack, attacked?.Name, fleeAttempt, retaliations, fledThisRound,
             endReason is not EncounterEndReason.None, endReason,
             character.Hp.Current, retaliations.Any(r => r.Outcome.Injury is not null) && !character.IsDead,
-            attacked?.Hp, attacked?.IsFled ?? false);
+            attacked?.Hp, attacked?.IsFled ?? false,
+            character.Omens.Count < omensBefore ? character.Omens.Count : null);
     }
 
     /// <summary>Casts a scroll and, when its power harms others, applies that to the adversaries of the

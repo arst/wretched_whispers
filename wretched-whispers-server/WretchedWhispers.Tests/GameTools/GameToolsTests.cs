@@ -372,6 +372,80 @@ public class GameToolsTests
         Assert.Empty(hero.Inventory.InventoryItems);
     }
 
+    // Seventh simulated run: the sale of a worn shield was asked for three turns running. Each SellItem found
+    // nothing of that name in the pack, and the sheet kept the shield to the end.
+    [Fact]
+    public async Task SellItem_NamingTheWornShield_PaysAndTakesItOff()
+    {
+        var hero = HeroInSession();
+        hero.TakeUpShield();
+
+        var sheet = await CharacterTools().SellItem("battered round shield", silverPrice: 18);
+
+        Assert.False(sheet.HasShield);
+        Assert.Equal(28, sheet.Silver);
+    }
+
+    [Fact]
+    public async Task SellItem_NamingAShieldNobodyWears_IsRefused()
+    {
+        HeroInSession();
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => CharacterTools().SellItem("shield", silverPrice: 18));
+    }
+
+    // The same run, turn 9: BuyItem("battered round shield", 20) and EquipShield(0) in one turn left one shield
+    // in the pack and one on the arm, and selling the first left the second. A shield is worn, not carried.
+    [Fact]
+    public async Task BuyItem_ThatIsAShield_IsWornAndPaidForOnce()
+    {
+        var hero = HeroInSession();
+        var tools = CharacterTools();
+
+        await tools.BuyItem("battered round shield", silverCost: 6, isBulky: true);
+        var sheet = await tools.EquipShield();
+
+        Assert.True(sheet.HasShield);
+        Assert.Empty(hero.Inventory.InventoryItems);
+        Assert.Equal(4, sheet.Silver);
+    }
+
+    [Fact]
+    public async Task AddItem_ThatIsAShield_IsWorn()
+    {
+        var hero = HeroInSession();
+
+        var sheet = await CharacterTools().AddItemToCharacterInventory("Dented Shield");
+
+        Assert.True(sheet.HasShield);
+        Assert.Empty(hero.Inventory.InventoryItems);
+    }
+
+    // Seventh simulated run: an omen spent left 1 and the reply said "two omens left". Game State shows the
+    // count from before the turn, and no result gave the count after.
+    [Fact]
+    public async Task ChallengeCharacter_ThatSpendsAnOmen_SaysHowManyAreLeft()
+    {
+        var hero = HeroInSession();
+        hero.Omens.Refill(2 - hero.Omens.Count);
+
+        var spent = await CharacterTools().ChallengeCharacter(12, AbilityKind.Agility, hoursTaken: 0, spendOmenToLowerDr: true);
+        var kept = await CharacterTools().ChallengeCharacter(12, AbilityKind.Agility, hoursTaken: 0);
+
+        Assert.Equal("One omen was spent on this test. Omens left: 1.", spent.Omens);
+        Assert.Null(kept.Omens);
+    }
+
+    [Fact]
+    public void CombatRound_ThatSpentAnOmen_SaysHowManyAreLeft()
+    {
+        var round = new CombatRoundOutcome(null, null, null, [], [], false, EncounterEndReason.None, 5, false);
+
+        Assert.Null(CombatRoundOutcomeDto.From(round).Omens);
+        Assert.Equal("One omen was spent this round. Omens left: 0.",
+            CombatRoundOutcomeDto.From(round with { PlayerOmensLeft = 0 }).Omens);
+    }
+
     // The model copied the scroll's whole line from Game State as its name.
     [Theory]
     [InlineData("Scroll: Hermetic Step (Sacred): For 2d10 minutes the caster finds every trap in their path.")]
@@ -819,6 +893,12 @@ public class GameToolsTests
 
         Assert.StartsWith("FAILED", failed.Outcome);
         Assert.StartsWith("PASSED", passed.Outcome);
+        // Seventh simulated run: "nothing reaches the sheet unless you call the tool" came back to the player
+        // as "not counted on your sheet until the world names them in its ledger", and "the coins stay where
+        // they are" sat beside a reply that told three silver handed over for the favour.
+        Assert.DoesNotContain("sheet", passed.Outcome + failed.Outcome);
+        Assert.Contains("PaySilver", passed.Outcome);
+        Assert.Contains("PaySilver", failed.Outcome);
         Assert.Contains("\"outcome\":\"FAILED", System.Text.Json.JsonSerializer.Serialize(failed, System.Text.Json.JsonSerializerOptions.Web));
     }
 

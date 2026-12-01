@@ -6,7 +6,9 @@ namespace WretchedWhispers.Core.Characters.Challenge;
 // Broken (dropped to 0, survived the Broken table with that injury) — the model must be able to tell
 // that apart from death so it narrates a collapse, not a fabricated death.
 public sealed record ChallengeResult(
-    ChallengeOutcome Outcome, int DamageTaken, bool IsDead, int CurrentHp, InjuryKind? NewInjury = null);
+    ChallengeOutcome Outcome, int DamageTaken, bool IsDead, int CurrentHp, InjuryKind? NewInjury = null,
+    // The omens left when the test spent one; null when it spent none.
+    int? OmensLeft = null);
 
 /// <summary>What a failed test cost: the damage rolled and, when it broke the character, the injury.</summary>
 public readonly record struct ConsequenceOutcome(int Damage, InjuryKind? Injury);

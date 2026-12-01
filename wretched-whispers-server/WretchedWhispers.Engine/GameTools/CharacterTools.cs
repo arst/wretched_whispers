@@ -101,7 +101,8 @@ public sealed partial class CharacterTools(
             // clock stood still about half the time: the narrator had to remember a second call.
             hoursTaken > 0 && !result.IsDead && sessionContext.CampaignId is { } campaignId
                 ? TimePassedDto.From(await campaignService.AdvanceTime(campaignId, hoursTaken))
-                : null);
+                : null,
+            result.OmensLeft is { } omensLeft ? $"One omen was spent on this test. Omens left: {omensLeft}." : null);
     }
 
     [Description("MORK BORG 'Getting Better': the post-adventure improvement ritual and the ONLY leveling mechanic. Call ONLY when the fiction concludes a genuine adventure or scenario -- a quest completed, a dungeon survived, a nemesis dead -- never after a routine fight. Requires a full night's rest since the last ritual (fails otherwise). Everything is rolled for you: 6d10 vs max HP (max grows by d6 on success) and a d6 against each ability (improve, or on harder difficulties worsen). Narrate the returned result.")]
@@ -132,6 +133,13 @@ public sealed partial class CharacterTools(
         if (foodDays > 0)
         {
             character.AddFood(foodDays);
+            await charactersRepository.Save(character);
+            return CreateCharacterDto(character);
+        }
+
+        if (NamesAShield().IsMatch(itemDescription))
+        {
+            character.TakeUpShield();
             await charactersRepository.Save(character);
             return CreateCharacterDto(character);
         }
@@ -252,6 +260,13 @@ public sealed partial class CharacterTools(
             return CreateCharacterDto(character);
         }
 
+        if (NamesAShield().IsMatch(itemDescription))
+        {
+            character.TakeUpShield(silverCost);
+            await charactersRepository.Save(character);
+            return CreateCharacterDto(character);
+        }
+
         character.BuyItem(silverCost, new InventoryItem(Guid.NewGuid(), itemDescription, isBulky, isOneTimeUse,
             quantity, heals ? ItemEffect.Heal : ItemEffect.None, UsesOrNone(uses, quantity)));
         await charactersRepository.Save(character);
@@ -273,9 +288,13 @@ public sealed partial class CharacterTools(
         ToolGuard.NonNegative(silverPrice, nameof(silverPrice));
         ToolGuard.Positive(quantity, nameof(quantity), "at least 1");
         var character = await RequireCharacter();
-        // The wielded weapon is on the sheet, not in the pack, so a carried item of that name goes first.
+        // The wielded weapon and the worn shield are on the sheet, not in the pack, so a carried item of
+        // that name goes first.
         if (FindCarried(character, itemDescription) is null && NamesTheWieldedWeapon(character, itemDescription))
             character.SellWeapon(silverPrice);
+        else if (FindCarried(character, itemDescription) is null && character.Shield is not null
+                 && NamesAShield().IsMatch(itemDescription))
+            character.SellShield(silverPrice);
         else
         {
             var item = RequireItem(character, itemDescription);
@@ -436,6 +455,13 @@ public sealed partial class CharacterTools(
     // " x2", or " x1, 3 uses left": how Game State prints a count after the name.
     [GeneratedRegex(@"\s+x\d+(,\s*\d+\s+uses?\s+left)?$")]
     private static partial Regex QuantitySuffix();
+
+    // A shield is worn, not carried: a shield bought or picked up goes on the arm, and one sold comes off
+    // it. Seventh simulated run: BuyItem("battered round shield") beside EquipShield left one in the pack and
+    // one on the arm, and selling the first left the second on the sheet to the end.
+    // ponytail: any item whose name holds the word; a painted shield-boss kept as a trinket would be worn too.
+    [GeneratedRegex(@"\bshield\b", RegexOptions.IgnoreCase)]
+    private static partial Regex NamesAShield();
 
     [GeneratedRegex(@"\b(food|rations?)\b", RegexOptions.IgnoreCase)]
     private static partial Regex NamesTheFood();

@@ -351,6 +351,30 @@ public class CampaignServiceTests : TestBase
         _campaignsRepository.Verify(r => r.SaveCampaign(It.IsAny<Campaign>()), Times.Once);
     }
 
+    // Seventh simulated run: "When I wake I want my castings back." Eight hours' sleep before any dawn, the
+    // sheet kept 0 of 2, and the reply said "your scroll castings are restored ... 2/2".
+    [Fact]
+    public async Task AdvanceTimeWithRest_BeforeDawn_SaysTheCastingsAreStillSpent()
+    {
+        var campaign = Campaign.Create(Difficulty.Grim, "Test Campaign", "Description");
+        var character = TestCharacters.Create(Dice);
+        campaign.JoinGame(character.Id);
+        while (character.Powers.TryConsumeOne()) { }
+        _campaignsRepository.Setup(r => r.Get(It.IsAny<Guid>())).ReturnsAsync(campaign);
+        _charactersRepository.Setup(r => r.Get(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(character);
+
+        var slept = await _service.AdvanceTimeWithRest(Guid.NewGuid(), 8);
+        var asSlept = $"Omens: {character.Omens.Count}. Scroll castings left today: 0 of {character.Powers.MaxUses}. "
+            + "Castings are rolled anew at dawn; sleep alone does not bring them back.";
+        var woke = await _service.AdvanceTimeWithRest(Guid.NewGuid(), 16);
+        var waited = await _service.AdvanceTime(Guid.NewGuid(), 1);
+
+        Assert.Equal(asSlept, slept.OmensAndCastings);
+        Assert.EndsWith("They were rolled anew at this dawn.", woke.OmensAndCastings);
+        Assert.Null(waited.OmensAndCastings);
+    }
+
     // The tool hands this result to the narrator as it is: what it does not carry cannot be told.
     [Fact]
     public async Task AdvanceTimeWithRest_WhileInfected_ReportsTheDamageAndTheHpLeft()
