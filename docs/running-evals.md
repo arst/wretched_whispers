@@ -13,7 +13,7 @@ Provide `AzureOpenAiSettings` (`Endpoint`, `ApiKey`, `ChatModelDeployment`) via 
 dotnet test wretched-whispers-server/WretchedWhispers.Evals
 ```
 
-A full run on fresh samples takes over an hour. `wretched-whispers-server/WretchedWhispers.Evals/evals.sh`
+A full run on fresh samples takes an hour or more. `wretched-whispers-server/WretchedWhispers.Evals/evals.sh`
 runs one area at a time (`./evals.sh items`); see the README beside it.
 
 ## Results and reports

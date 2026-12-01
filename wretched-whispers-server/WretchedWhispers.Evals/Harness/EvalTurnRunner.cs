@@ -78,7 +78,10 @@ public sealed class EvalTurnRunner(
             }
         }
 
-        var calls = await ReadCallsFromTraceAsync(turnId, ct);
+        var (calls, cause) = await ReadTraceAsync(turnId, ct);
+        // The player is shown one sentence for any failure. The trace keeps the exception, and an eval
+        // that fails on a turn error has to say whether it was the model's rate limit or the game.
+        if (error is not null && cause is not null) error = $"{error} ({cause})";
 
         var text = narrative.ToString();
         return new TurnOutcome(
@@ -87,12 +90,13 @@ public sealed class EvalTurnRunner(
 
     // The coordinator traces every turn that got as far as deriving its stage, committed or not, keyed
     // by the turn id we passed. No trace (e.g. no chat session) means no calls.
-    private async Task<IReadOnlyList<ToolCallTrace>> ReadCallsFromTraceAsync(Guid turnId, CancellationToken ct)
+    private async Task<(IReadOnlyList<ToolCallTrace> Calls, string? Error)> ReadTraceAsync(
+        Guid turnId, CancellationToken ct)
     {
         await using var queryScope = scopeFactory.CreateAsyncScope();
         var db = queryScope.ServiceProvider.GetRequiredService<WretchedWhispersDbContext>();
         var trace = await db.TurnTraces.AsNoTracking().SingleOrDefaultAsync(t => t.TurnId == turnId, ct);
-        return trace is null ? [] : ParseCalls(trace.ToolCallsJson);
+        return trace is null ? ([], null) : (ParseCalls(trace.ToolCallsJson), trace.Error);
     }
 
     // ToolCallsJson is the coordinator's [{ name, arguments }] array, arguments embedded as a JSON object.

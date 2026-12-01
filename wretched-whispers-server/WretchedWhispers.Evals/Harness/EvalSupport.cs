@@ -1,4 +1,5 @@
 using System.ClientModel;
+using System.ClientModel.Primitives;
 using System.ComponentModel;
 using System.Reflection;
 using System.Security.Cryptography;
@@ -30,12 +31,15 @@ public static class EvalSupport
     /// <summary>
     /// One execution = one test-process run, so the reporting store accumulates comparable executions
     /// over time instead of piling every run into a single fixed bucket. CI runs are named by commit;
-    /// local runs by timestamp.
+    /// local runs by timestamp. <c>evals.sh</c> runs several processes side by side and names them all
+    /// alike through WW_EVAL_EXECUTION, so they report as one run.
     /// </summary>
     private static readonly string ExecutionName =
         Environment.GetEnvironmentVariable("GITHUB_SHA") is { Length: >= 8 } sha
             ? sha[..8]
-            : $"local-{DateTime.Now:yyyyMMdd-HHmmss}";
+            : Environment.GetEnvironmentVariable("WW_EVAL_EXECUTION") is { Length: > 0 } named
+                ? named
+                : $"local-{DateTime.Now:yyyyMMdd-HHmmss}";
 
     /// <summary>
     /// Results + response cache live under the solution root (gitignored), not bin/ — so they survive
@@ -127,7 +131,12 @@ public static class EvalSupport
             || string.IsNullOrWhiteSpace(settings.ChatModelDeployment))
             return null;
 
-        var azure = new AzureOpenAIClient(new Uri(settings.Endpoint), new ApiKeyCredential(settings.ApiKey));
+        // The deployment's limit is tokens a minute, and the client's default of three retries was not
+        // enough for it: with six turns side by side the machinery eval lost a call to HTTP 429 in every one
+        // of seven full runs. With eight retries it passed, and a full run with three processes side by side
+        // lost no call.
+        var azure = new AzureOpenAIClient(new Uri(settings.Endpoint), new ApiKeyCredential(settings.ApiKey),
+            new AzureOpenAIClientOptions { RetryPolicy = new ClientRetryPolicy(maxRetries: 8) });
         return azure.GetChatClient(settings.ChatModelDeployment).AsIChatClient();
     }
 
