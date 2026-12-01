@@ -28,6 +28,32 @@ from the cache and are free + deterministic until a prompt, seed, or scenario ch
 tool (its description, parameters, stages or call limit) also starts every scenario afresh: the tools
 are not part of a cached request's key on their own, so the harness adds a fingerprint of them.
 
+## Areas: what to run after a change
+
+Every live eval is tagged with one area (`[Area(Area.Items)]`, in `Harness/AreaAttribute.cs`): Items, Silver,
+Declared, Tests, Death, Combat, World, Voice or LongGame. `evals.sh` runs by area:
+
+```bash
+./evals.sh items silver   # those areas, and the smoke set that goes with every area
+./evals.sh full           # every eval, and the harness's own tests
+./evals.sh areas          # the areas, and how many evals each holds
+```
+
+- **While working on a change**, run the area it touches. All tools are offered every turn, so a change to
+  one tool changes every request and nothing replays from the cache; a full run then samples everything
+  again. Seven full runs on fresh samples in November 2026 took between 1h 10m and 2h.
+- **The smoke set** is eight single-sample checks of a tool call, one or two from most areas
+  (`[Area(..., Smoke = true)]`). It is there to catch a change in one area breaking another outright. It
+  does not catch a rate that drifted in another area.
+- **Run `full`** before a simulated run and after a change to a prompt every turn shares.
+- **An eval that fails is run once more on fresh samples.** Most evals allow a few misses out of several
+  samples, and a full run usually has one that drew badly. Only an eval that fails twice fails the script.
+  One that failed and then passed is listed too: if the same one keeps turning up there, its rate has moved
+  and its limit needs measuring again.
+
+`dotnet test` filters on the same traits: `--filter-trait "Area=Items" --filter-trait "Smoke=true"` runs
+either. A new eval needs an area; `AreaAttributeTests` fails without one.
+
 ## Reporting
 
 Render an HTML report with the eval console tool:

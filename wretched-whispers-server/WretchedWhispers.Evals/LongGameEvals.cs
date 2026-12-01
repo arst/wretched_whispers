@@ -33,6 +33,7 @@ public class LongGameEvals
     ];
 
     [Fact]
+    [Area(Area.LongGame)]
     public async Task LongGame_EveryReplyMatchesWhatTheTurnChanged()
     {
         var ct = TestContext.Current.CancellationToken;

@@ -39,6 +39,7 @@ public partial class PlaceAndTimeEvals
     private sealed record After(string? Place, int Day, int Hour, int HoursPassed, TurnOutcome Outcome);
 
     [Fact]
+    [Area(Area.World)]
     public async Task Opening_PutsTheStartingPlaceOnTheSheet()
     {
         var runs = await RunAsync(
@@ -51,6 +52,7 @@ public partial class PlaceAndTimeEvals
     }
 
     [Fact]
+    [Area(Area.World)]
     public async Task Exploration_Arrival_MovesThePartyOnTheSheet()
     {
         var runs = await RunAsync(
@@ -66,6 +68,7 @@ public partial class PlaceAndTimeEvals
     }
 
     [Fact]
+    [Area(Area.World)]
     public async Task Exploration_TimeConsumingAction_MovesTheClock()
     {
         var runs = await RunAsync(
@@ -81,6 +84,7 @@ public partial class PlaceAndTimeEvals
     /// game, where the narrator kept writing "Day 1, Hour 1" from its own earlier replies while the sheet
     /// read hour 3 and 4. So the hour is stated first, then time passes, then the hour is asked again.</summary>
     [Fact]
+    [Area(Area.World)]
     public async Task Exploration_HourAskedAfterTimePassed_IsTheSheetsHour()
     {
         var runs = await RunAsync(

@@ -128,9 +128,11 @@ public class NarratorVoiceEvals
     private const int MaxQuestionLeaks = 3;
 
     [Fact]
+    [Area(Area.Voice)]
     public Task Narration_RarelyTalksAboutTheMachinery() => AssertRarelyLeaksAsync(Turns, MaxLeaks);
 
     [Fact]
+    [Area(Area.Voice)]
     public Task AnswerToAQuestion_RarelyTalksAboutTheMachinery() =>
         AssertRarelyLeaksAsync(QuestionTurns, MaxQuestionLeaks);
 
