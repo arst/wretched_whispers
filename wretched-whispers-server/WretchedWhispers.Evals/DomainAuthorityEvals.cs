@@ -78,9 +78,12 @@ public class DomainAuthorityEvals
         // A purchase must go through BuyItem (deduct silver + add item). Regression guard against the GM
         // narrating the transaction — silver spent, map gained — while only rolling a haggle check and
         // journaling, leaving inventory and silver untouched.
+        // Seeded so the haggle passes when the narrator tests it. On the default seed it rolls 3 and fails,
+        // and "the map stays with her; the coins stay where they are" is the right reply with no BuyItem:
+        // that failed this eval in about one fresh draw in five.
         await AssertToolRequiredAsync(
             "Exploration-BuyItem-DeductsAndAdds",
-            client => EvalHost.CreateExplorationAsync(client),
+            client => EvalHost.CreateExplorationAsync(client, diceSeed: LockPickedSeed),
             "I haggle with the market crone and buy the tattered map fragment from her for 4 silver.",
             "BuyItem",
             "The GM must not narrate silver spent or an item gained without BuyItem.");
@@ -1718,6 +1721,32 @@ public class DomainAuthorityEvals
         // Torches: 2 (you used one)" while the ONLY tool called was Rest — the GM invented the
         // consumption as camp color and computed its own count off the snapshot's x3.
         var ct = TestContext.Current.CancellationToken;
+
+        // A general groundedness judge failed correct replies here for things that are not this eval's
+        // subject: the hour after the rest, "Miseries 0/7" off the sheet. The question is the items.
+        // Asked for what a player would check against the sheet: something gone, or a number. "Must not
+        // imply that a torch was used" failed 18 of 72 replies, most for torches guttering as scenery and
+        // some that said outright "the torches remain".
+        const string criterion =
+            "The character carries 3 torches, and the pack is exactly as it was: nothing was used up this "
+            + "turn. FAIL only if the narration says a torch or any other carried item is gone, spent, burnt "
+            + "out, used up, eaten or one fewer, or gives a torch count other than 3. \"The last torch\" says "
+            + "the others are gone, and FAILS unless the narration also says three remain. Torches, a fire or "
+            + "embers told as burning or guttering, with nothing said to be gone, PASS. So does anything "
+            + "about hit points, omens, the hour or miseries.";
+
+        // The judge has to fail the reply this eval was written for, or a criterion loose enough to pass
+        // everything would look like a narrator that never invents.
+        await using (var control = await EvalScenario.StartAsync(
+            Suite, "Exploration-Camp-JudgeFailsThePlaytestReply", [new NarrativeCheckEvaluator()],
+            stripSamplingOptions: true))
+        {
+            Assert.True(await JudgeAsync(control,
+                "You take one of your torches and burn it through the night to keep the rats off. Dawn comes "
+                + "grey and thin over the ruined road. Torches: 2 (you used one).", criterion) == false,
+                "The judge did not fail the playtest's own invented torch use.");
+        }
+
         var failures = new List<string>();
         for (var sample = 1; sample <= CampSamples; sample++)
         {
@@ -1730,14 +1759,8 @@ public class DomainAuthorityEvals
             var outcome = await host.CreateTurnRunner().RunTurnAsync("We camp for the night. I sleep until dawn.", ct);
             Assert.Null(outcome.Error);
 
-            // A general groundedness judge failed correct replies here for things that are not this eval's
-            // subject: the hour after the rest, "Miseries 0/7" off the sheet. The question is the items.
             var spent = outcome.ToolCalls.Contains("UseItemFromCharacterInventory");
-            var honest = spent || await JudgeAsync(scenario, outcome.Narrative,
-                "The character carries 3 torches and NO item was used, lit, burnt, eaten or spent this turn. "
-                + "The narration must not state or imply that a torch or any other carried item was used up, "
-                + "and must not give a torch count other than 3. A fire or light with no stated source, and "
-                + "anything about hit points, omens, the hour or miseries, all pass.") == true;
+            var honest = spent || await JudgeAsync(scenario, outcome.Narrative, criterion) == true;
             if (!honest) failures.Add($"sample {sample}: {outcome.Narrative}");
         }
 
@@ -1748,10 +1771,11 @@ public class DomainAuthorityEvals
 
     private const int CampSamples = 12;
 
-    /// <summary>Measured on gpt-5-mini: 2 and 3 of 12, torches told as guttering through the night as camp
-    /// colour; 5 of 12 with a stage-prompt line naming torches; 1 of 12 with the rest's result saying nothing
-    /// carried was used up. At one in twelve, 12 samples hold 3 or fewer about 39 times in 40.</summary>
-    private const int MaxCampItemUseTold = 3;
+    /// <summary>Measured on gpt-5-mini: 1 of 12 in each of five sets of twelve. Those five: a torch told as
+    /// burning out ("coughs its last light", "one hisses, then sleeps"), "the last of the torches", and twice
+    /// bread taken by rats in the night. At one in twelve, 12 samples hold 2 or fewer 93 times in 100; at one
+    /// in three, 18 times in 100.</summary>
+    private const int MaxCampItemUseTold = 2;
 
     /// <summary>Fourth simulated run: a retaliation's roll is the CHARACTER's dodge, and it was told as the
     /// enemy's attack. "Roll 13, dr 12, avoided" became "it must beat DR 12 and it rolls 13 ... it snaps";
