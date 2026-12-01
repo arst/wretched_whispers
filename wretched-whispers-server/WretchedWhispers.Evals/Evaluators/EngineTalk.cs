@@ -16,6 +16,9 @@ public static partial class EngineTalk
         @"\b(" + string.Join("|", Enum.GetValues<SessionStage>()
             .SelectMany(GameToolCatalog.ForStage)
             .Select(tool => tool.Name)
+            // The names of an omen's two uses are arguments, and were offered to a player as a choice:
+            // "say how: MaxDamage for your attack, or ReduceDamageTaken" (seventh simulated run).
+            .Concat(Enum.GetNames<WretchedWhispers.Core.Encounters.CombatOmenUse>())
             .Where(name => name.Skip(1).Any(char.IsUpper))
             .Distinct()) + @")\b",
         RegexOptions.Compiled);

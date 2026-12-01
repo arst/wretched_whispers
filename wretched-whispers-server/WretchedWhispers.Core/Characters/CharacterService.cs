@@ -37,6 +37,19 @@ public class CharacterService(ICharactersRepository charactersRepository, Dice d
             spendOmenToLowerDr ? character.Omens.Count : null);
     }
 
+    /// <summary>Harm with no test before it: what the character does to themselves or walks into knowingly.
+    /// The damage is rolled for the severity as a failed test's is.</summary>
+    public async Task<HarmResult> Harm(
+        Guid characterId, ChallengeConsequence severity, DifficultySettings settings, CancellationToken ct = default)
+    {
+        var character = await charactersRepository.Get(characterId, ct);
+        if (character is null) throw new InvalidOperationException($"Character with id {characterId} does not exist.");
+
+        var harm = character.SufferConsequence(severity, settings, dice);
+        await charactersRepository.Save(character, ct);
+        return new HarmResult(harm.Damage, character.IsDead, character.Hp.Current, harm.Injury);
+    }
+
     /// <summary>Uses one unit of an item the character carries and saves the result. Takes the loaded
     /// character rather than its id: the caller has already resolved the item on that instance.</summary>
     public async Task<ItemUseOutcome> UseItem(Character character, Guid itemId, bool swallowed = false,

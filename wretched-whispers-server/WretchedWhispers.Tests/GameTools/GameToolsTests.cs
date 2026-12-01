@@ -134,6 +134,22 @@ public class GameToolsTests
         return item;
     }
 
+    // Seventh simulated run: a heavy chain was knotted round a bell and left there, and stayed in the pack.
+    [Fact]
+    public async Task UseItem_LastingItemLeftBehind_LeavesThePack()
+    {
+        var hero = HeroInSession();
+        hero.AddItem(new InventoryItem(Guid.NewGuid(), "heavy chain", false, isOneTimeUse: false));
+
+        var kept = await CharacterTools().UseItemFromCharacterInventory("heavy chain");
+        Assert.Single(hero.Inventory.InventoryItems);
+        Assert.Contains("kept", kept.Left);
+
+        var left = await CharacterTools().UseItemFromCharacterInventory("heavy chain", leftBehind: true);
+        Assert.Empty(hero.Inventory.InventoryItems);
+        Assert.Equal("heavy chain: left behind, gone from the pack.", left.Left);
+    }
+
     // Game State lists an item as "life elixir x2", and the model copies the quantity into the name.
     [Fact]
     public async Task UseItem_AcceptsTheNameWithItsQuantitySuffix()
@@ -618,6 +634,54 @@ public class GameToolsTests
         Assert.True(result.IsDead);
         Assert.StartsWith("DEAD", result.Fate);
         Assert.StartsWith("{\"fate\":\"DEAD", JsonSerializer.Serialize(result, JsonSerializerOptions.Web));
+    }
+
+    // Seventh simulated run: "i want the neck to snap" was run as a Strength test with Deadly on failure. It
+    // passed, nothing was applied, and the death was told. A wound the character gives themselves has no
+    // test to fail, and no tool applied harm without one.
+    [Fact]
+    public async Task HarmCharacter_ThatKills_SaysDeadInWords()
+    {
+        var random = new Mock<IRandomService>();
+        random.Setup(r => r.GenerateRandomRoll(6)).Returns(5); // Deadly on Grim: d6 = 6
+        var dice = new Dice(random.Object);
+        var hero = TestCharacters.Create(dice, maxHp: 4);
+        _context.SetCharacterId(hero.Id);
+        _charactersRepo.Setup(r => r.Get(hero.Id, It.IsAny<CancellationToken>())).ReturnsAsync(hero);
+
+        var result = await CharacterTools(dice).HarmCharacter(ChallengeConsequence.Deadly, "the rope, at the neck");
+
+        Assert.True(result.IsDead);
+        Assert.Equal(6, result.DamageTaken);
+        Assert.StartsWith("{\"fate\":\"DEAD", JsonSerializer.Serialize(result, JsonSerializerOptions.Web));
+        _charactersRepo.Verify(r => r.Save(hero, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task HarmCharacter_ThatLeavesThemStanding_SaysAliveAndTheHitPointsLeft()
+    {
+        var random = new Mock<IRandomService>();
+        random.Setup(r => r.GenerateRandomRoll(2)).Returns(1); // Minor: d2 = 2
+        var dice = new Dice(random.Object);
+        var hero = TestCharacters.Create(dice, maxHp: 10);
+        _context.SetCharacterId(hero.Id);
+        _charactersRepo.Setup(r => r.Get(hero.Id, It.IsAny<CancellationToken>())).ReturnsAsync(hero);
+
+        var result = await CharacterTools(dice).HarmCharacter(ChallengeConsequence.Minor, "their own knife, across the palm");
+
+        Assert.False(result.IsDead);
+        Assert.Equal((2, 8), (result.DamageTaken, result.CurrentHp));
+        Assert.StartsWith("ALIVE", result.Fate);
+        Assert.Contains("8", result.Fate);
+    }
+
+    [Fact]
+    public async Task HarmCharacter_WithNoSeverity_IsRefused()
+    {
+        HeroInSession();
+
+        await Assert.ThrowsAsync<ArgumentException>(
+            () => CharacterTools().HarmCharacter(ChallengeConsequence.None, "nothing"));
     }
 
     [Fact]

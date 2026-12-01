@@ -512,7 +512,7 @@ public class StageDerivationTests : TestBase
         Assert.Contains("- Place 06 (Landmark)", snapshot);
         Assert.Contains($"- Place {SessionContext.MaxMapPlaces + 5} (Landmark)", snapshot);
         Assert.Contains("    (4 places charted earlier not shown)", snapshot);
-        Assert.Contains("  Party location: Place 01", snapshot);
+        Assert.Contains("  Current location: Place 01", snapshot);
     }
 
     /// <summary>Rehydrates a character with the given injuries and dizziness through the aggregate's own

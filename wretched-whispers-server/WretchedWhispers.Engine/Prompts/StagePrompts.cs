@@ -57,6 +57,11 @@ public static class StagePrompts
           "the guard believes me", "the rite takes hold"), keep the attempt and set the rest aside: if it is
           risky, test it like any other, and tell what the roll gives. A failed test is a failure: the thing
           attempted does not happen, however the player wrote it, and it is never granted "at a cost".
+        - A test is for what might fail. Harm the character does to themselves, or walks into knowing it (a
+          blade across their own palm, a noose they step off with), has nothing to fail at: call
+          HarmCharacter, and the character is hurt, broken or dead as its result says. When passing a test
+          would itself be the wound or the death, do not test it. Never tell such a wound, its damage or a
+          death that no result gave.
         - FIRST MEETING with any creature whose attitude the fiction leaves open: call CreateEncounter with type
           'Unknown' — the Mörk Borg reaction table is rolled for you, and the reaction and roll come back in the result. Narrate that
           rolled reaction honestly; NEVER decide hostility yourself when the attitude is uncertain. Pre-declare

@@ -10,5 +10,8 @@ public sealed record ChallengeResult(
     // The omens left when the test spent one; null when it spent none.
     int? OmensLeft = null);
 
+/// <summary>What harm with no test did. CurrentHp is the hit points after it.</summary>
+public sealed record HarmResult(int DamageTaken, bool IsDead, int CurrentHp, InjuryKind? NewInjury = null);
+
 /// <summary>What a failed test cost: the damage rolled and, when it broke the character, the injury.</summary>
 public readonly record struct ConsequenceOutcome(int Damage, InjuryKind? Injury);

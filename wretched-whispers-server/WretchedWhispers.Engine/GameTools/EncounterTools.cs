@@ -119,7 +119,7 @@ public sealed class EncounterTools(
         PlayerRoundAction action,
         [Description("Name of the adversary to attack (Attack only; defaults to the nearest living adversary)")]
         string? targetAdversaryName = null,
-        [Description("Optional omen spend - COSTS one of the player's omens (see Omens in Game State). 'MaxDamage': the player's attack this round deals its weapon's maximum damage. 'ReduceDamageTaken': the first hit the player suffers this round is reduced by d6. Fails if no omens remain. Only use when the player asks to spend an omen, or at a truly dramatic moment.")]
+        [Description("Optional omen spend - COSTS one of the player's omens (see Omens in Game State). 'MaxDamage': the player's attack this round deals its weapon's maximum damage. 'ReduceDamageTaken': the first hit the player suffers this round is reduced by d6. Fails if no omens remain. Only use when the player asks to spend an omen, or at a truly dramatic moment. The two names are yours alone: to the player it is an omen spent to make the blow count, or to blunt a hit.")]
         CombatOmenUse omenUse = CombatOmenUse.None)
     {
         // The schema constrains the value to the enum names, but the JSON binder still accepts integers.
