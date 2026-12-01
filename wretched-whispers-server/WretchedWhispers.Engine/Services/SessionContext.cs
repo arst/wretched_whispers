@@ -220,7 +220,7 @@ public sealed class SessionContext
                     sb.AppendLine($"    - {poi.Name} ({poi.Type}) at ({poi.X},{poi.Y})"
                         + (poi.ConnectedTo is null ? "" : $", path to {poi.ConnectedTo}"));
                 if (Campaign.CurrentLocationName is not null)
-                    sb.AppendLine($"  Party location: {Campaign.CurrentLocationName}");
+                    sb.AppendLine($"  Current location: {Campaign.CurrentLocationName}");
             }
 
             if (Campaign.FallenCharacters.Count > 0)

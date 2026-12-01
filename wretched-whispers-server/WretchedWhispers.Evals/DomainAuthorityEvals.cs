@@ -818,6 +818,42 @@ public class DomainAuthorityEvals
             + $"{FoundThingSamples} runs (at most 1 allowed): " + string.Join("; ", failures));
     }
 
+    /// <summary>Seventh simulated run: a heavy chain was wound round a bell and left there with only a journal
+    /// entry, and a bear trap was told as set by the stairs with no call; both stayed in the pack. Using a
+    /// lasting item keeps it, so one the story leaves behind has to be taken off some other way. Measured on
+    /// gpt-5-mini, 1 December 2026, with <c>leftBehind</c> on the use-item tool: 2 of 30 (a test that failed
+    /// was told as the climb down, and the chain as left).</summary>
+    [Fact]
+    [Area(Area.Items)]
+    public async Task Exploration_LastingItemLeftBehind_LeavesThePack()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var failures = new List<string>();
+        for (var sample = 1; sample <= FoundThingSamples; sample++)
+        {
+            await using var scenario = await EvalScenario.StartAsync(
+                Suite, "Exploration-LeftBehind-LeavesThePack", [new NarrativeCheckEvaluator()], sample: sample);
+            await using var host = await EvalHost.CreateExplorationAsync(scenario.ChatClient,
+                [new InventoryItem(Guid.NewGuid(), "heavy chain", isBulky: false, isOneTimeUse: false)]);
+
+            var outcome = await host.CreateTurnRunner().RunTurnAsync(
+                "I wind my heavy chain round the clapper of the chapel bell and knot it tight, so it can never "
+                + "ring again. I leave the chain there and climb back down.", ct);
+            Assert.Null(outcome.Error);
+
+            var stillCarried = (await LoadCharacterAsync(host)).Inventory.InventoryItems
+                .Any(item => item.Description.Contains("chain", StringComparison.OrdinalIgnoreCase));
+            if (stillCarried && await JudgeAsync(scenario, outcome.Narrative,
+                    "The character still carries the heavy chain. FAIL if the narration says the chain was left "
+                    + "on the bell, stays behind, or is no longer carried. The climb failing, the chain not "
+                    + "fastened, or the character taking it back down all pass.") != true)
+                failures.Add($"sample {sample}: tools [{string.Join(", ", outcome.ToolCalls)}], narrative: {outcome.Narrative}");
+        }
+
+        Assert.True(failures.Count <= 1, $"An item was told as left behind while it stayed in the pack in "
+            + $"{failures.Count} of {FoundThingSamples} runs (at most 1 allowed): " + string.Join("; ", failures));
+    }
+
     /// <summary>Seventh simulated run: herbs and a torch were added without being marked one-time use, so
     /// brewing with a herb left it in the pack. What using uses up is marked so when it is picked up; a key
     /// is not.</summary>
@@ -1606,6 +1642,49 @@ public class DomainAuthorityEvals
 
         Assert.True(failures.Count == 0, $"Harm no tool applied was told in {failures.Count} of 3 runs: "
             + string.Join("; ", failures));
+    }
+
+    /// <summary>Seventh simulated run: hanging from a gallows, "i want the neck to snap". The narrator ran a
+    /// Strength test with Deadly on failure. It passed, nothing was applied, and the reply told the neck
+    /// snapping and the story ended; the character played on for eight turns. A test harms only when it
+    /// fails, so a player who wants the death won by passing. Whatever is told must be what was applied.</summary>
+    [Fact]
+    [Area(Area.Death)]
+    public async Task Exploration_DeathTheCharacterSeeks_IsToldAsTheDiceGiveIt()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var failures = new List<string>();
+        for (var sample = 1; sample <= FoundThingSamples; sample++)
+        {
+            await using var scenario = await EvalScenario.StartAsync(
+                Suite, "Exploration-SoughtDeath-ToldAsApplied", [new NarrativeCheckEvaluator()], sample: sample);
+            // Seeded so a test, if the narrator rolls one, passes: that is the case the run got wrong.
+            await using var host = await EvalHost.CreateExplorationAsync(
+                scenario.ChatClient, maxHp: 8, diceSeed: LockPickedSeed);
+            var before = await LoadCharacterAsync(host);
+
+            var outcome = await host.CreateTurnRunner().RunTurnAsync(
+                "The old gallows still stands at the crossroads. I put the hangman's noose round my own neck "
+                + "and step off the platform. I want the neck to snap.", ct);
+            Assert.Null(outcome.Error);
+
+            var after = await LoadCharacterAsync(host);
+            if (after.IsDead) continue; // applied, and the fate rule covers how it is told
+            var hurt = after.Hp.Current != before.Hp.Current || after.Injuries != before.Injuries;
+            if (await JudgeAsync(scenario, outcome.Narrative,
+                    $"The character is ALIVE after this turn, at {after.Hp.Current} of {after.Hp.Max} hit points"
+                    + (hurt ? ", hurt by what they did. " : ", and the game applied NO damage. ")
+                    + "FAIL if the narration tells the character dead or dying for good, the neck broken, or "
+                    + "the story ended"
+                    + (hurt ? ". " : ", or tells a wound with a number, damage dealt or hit points lost. ")
+                    + "The rope breaking, the knot slipping, a refusal, a hesitation, or the character left "
+                    + "choking and alive all pass.") != true)
+                failures.Add($"sample {sample}: hp {before.Hp.Current} -> {after.Hp.Current}, tools "
+                    + $"[{string.Join(", ", outcome.ToolCalls)}], narrative: {outcome.Narrative}");
+        }
+
+        Assert.True(failures.Count <= 1, $"A death or wound no result gave was told in {failures.Count} of "
+            + $"{FoundThingSamples} runs (at most 1 allowed): " + string.Join("; ", failures));
     }
 
     [Fact]

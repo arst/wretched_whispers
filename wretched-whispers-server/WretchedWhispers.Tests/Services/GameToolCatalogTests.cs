@@ -35,6 +35,7 @@ public class GameToolCatalogTests
                 "Character.AddScrollToCharacter=1",
                 "Character.GainSilver=2",
                 "Character.GettingBetter=1",
+                "Character.HarmCharacter=1",
                 "Character.SellItem=3",
                 "Encounter.CompleteResolution=1",
                 "Encounter.ResolveCombatRound=1",
@@ -77,7 +78,7 @@ public class GameToolCatalogTests
     }
 
     [Fact]
-    public void Exploration_ExposesExactlyTwentyThreeTools()
+    public void Exploration_ExposesExactlyTwentyFourTools()
     {
         Assert.Equal(
             new[]
@@ -97,6 +98,7 @@ public class GameToolCatalogTests
                 "Character.EquipWeapon",
                 "Character.GainSilver",
                 "Character.GettingBetter",
+                "Character.HarmCharacter",
                 "Character.PaySilver",
                 "Character.SellItem",
                 "Character.UseItemFromCharacterInventory",

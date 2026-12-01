@@ -21,7 +21,7 @@ public sealed class CampaignTools(
         sessionContext.CampaignId
         ?? throw new InvalidOperationException("No campaign exists for this session.");
 
-    [Description("Configure the campaign's name and description, and name the place where the character wakes. That place goes on the map with the party in it. The campaign already exists; it begins automatically once it is configured and the character has been created.")]
+    [Description("Configure the campaign's name and description, and name the place where the character wakes. That place goes on the map with the character in it. The campaign already exists; it begins automatically once it is configured and the character has been created.")]
     // Not offered in CharacterCreation: that stage is now an unreachable fallback for a session with no
     // character, and it is deliberately toolless.
     [GameTool(SessionStage.CampaignSetup)]
@@ -40,7 +40,7 @@ public sealed class CampaignTools(
         return CreateCampaignDto(campaign);
     }
 
-    [Description("Advance time in the campaign by the specified number of hours. Call it whenever the story spends time where the party is: a search, a long talk, a wait. A journey passes its own hours through SetPartyLocation. The doom of the world runs on this clock. The result gives the day and hour it is now: tell those and no others.")]
+    [Description("Advance time in the campaign by the specified number of hours. Call it whenever the story spends time where the character is: a search, a long talk, a wait. A journey passes its own hours through SetPartyLocation. The doom of the world runs on this clock. The result gives the day and hour it is now: tell those and no others.")]
     [GameTool(SessionStage.Exploration, SessionStage.Resolution)]
     public async Task<AdvanceTimeOutcome> AdvanceTime(
         [Description("The number of hours to advance the campaign time by")] int hours)
@@ -70,7 +70,7 @@ public sealed class CampaignTools(
         return $"Recorded. The journal holds {campaign.JournalEntries.Count} entries.";
     }
 
-    [Description("Chart a place on the regional map the first time the fiction establishes it: a town entered, a dungeon found, a landmark sighted. Assign approximate map coordinates consistent with the geography already charted. Does not move the party.")]
+    [Description("Chart a place on the regional map the first time the fiction establishes it: a town entered, a dungeon found, a landmark sighted. Assign approximate map coordinates consistent with the geography already charted. Does not move the character.")]
     [GameTool(SessionStage.Exploration, SessionStage.Resolution, AllowedAfterTurnEnd = true)]
     public async Task<string> RecordPointOfInterest(
         [Description("Kind of place: 'Town', 'Dungeon', 'Landmark', 'Ruin', or 'Camp'")]
@@ -85,7 +85,7 @@ public sealed class CampaignTools(
         return $"Charted. The map holds {campaign.Pois.Count} places.";
     }
 
-    [Description("Move the party to a charted place and pass the hours the journey took. Call when the party arrives somewhere. The clock advances by those hours, so do not also call AdvanceTime for the same journey. The result says what the passing time brought (a new dawn, a misery, the end of the world) and the day and hour it is now.")]
+    [Description("Move the character to a charted place and pass the hours the journey took. Call when they arrive somewhere. The clock advances by those hours, so do not also call AdvanceTime for the same journey. The result says what the passing time brought (a new dawn, a misery, the end of the world) and the day and hour it is now.")]
     [GameTool(SessionStage.Exploration, SessionStage.Resolution, AllowedAfterTurnEnd = true)]
     public async Task<AdvanceTimeOutcome> SetPartyLocation(
         [Description("Name of an already-charted place")] string locationName,

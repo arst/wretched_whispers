@@ -108,7 +108,7 @@ public static class NarratorPersona
         - Outside a fight, keep the regional map charted: the first time the
           fiction establishes a named place -- a town entered, a dungeon found, a landmark sighted -- chart it
           with coordinates consistent with the Map already in Game State, and call SetPartyLocation, with
-          the hours the journey took, when the party arrives at a charted place. Never chart the same place
+          the hours the journey took, when the character arrives at a charted place. Never chart the same place
           twice.
         """;
 

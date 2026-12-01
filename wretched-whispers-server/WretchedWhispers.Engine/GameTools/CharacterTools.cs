@@ -105,6 +105,24 @@ public sealed partial class CharacterTools(
             result.OmensLeft is { } omensLeft ? $"One omen was spent on this test. Omens left: {omensLeft}." : null);
     }
 
+    [Description("Harm the character with no test: a wound they give themselves or walk into knowing it (a blade drawn across their own palm, a hand held in the fire, a noose they step off with), or harm already certain. The game rolls the damage for the severity and applies it; the result says the damage, the hit points left, and whether the character is alive, broken or dead. Never tell such a wound, its damage or a death unless this result gives it. A test is for what the character might fail at: when doing the thing is itself the harm, or its success would be their own wound or death, call this and no test. Not for a risk they are trying to come through unhurt (ChallengeCharacter) or a blow in a fight (ResolveCombatRound).")]
+    // Outside a fight only, like a test: offered in the aftermath as well, the narrator left the aftermath
+    // open when the player walked on in 11 of 72 samples, against 0 of 60 without. Called in the aftermath
+    // it is refused; the narrator then closed the aftermath and called it again in 6 of 6 samples.
+    [GameTool(SessionStage.Exploration, MaxCallsPerTurn = 1)]
+    public async Task<HarmOutcomeDto> HarmCharacter(
+        [Description("How hard it falls: 'Minor' (a cut, a burn), 'Serious' (a real wound), 'Deadly' (meant to kill, or would kill most)")]
+        ChallengeConsequence severity,
+        [Description("One short phrase saying what does the harm, e.g. 'her own knife, in the gut'")]
+        string cause)
+    {
+        if (severity is not (ChallengeConsequence.Minor or ChallengeConsequence.Serious or ChallengeConsequence.Deadly))
+            throw new ArgumentException($"Severity '{severity}' is not valid. Expected one of: Minor, Serious, Deadly.");
+        var settings = DifficultyPresets.For(sessionContext.Campaign?.Difficulty ?? Difficulty.Grim);
+        var harm = await characterService.Harm(RequireCharacterId(), severity, settings);
+        return new HarmOutcomeDto(harm.DamageTaken, harm.IsDead, harm.CurrentHp, harm.NewInjury?.DisplayName());
+    }
+
     [Description("MORK BORG 'Getting Better': the post-adventure improvement ritual and the ONLY leveling mechanic. Call ONLY when the fiction concludes a genuine adventure or scenario -- a quest completed, a dungeon survived, a nemesis dead -- never after a routine fight. Requires a full night's rest since the last ritual (fails otherwise). Everything is rolled for you: 6d10 vs max HP (max grows by d6 on success) and a d6 against each ability (improve, or on harder difficulties worsen). Narrate the returned result.")]
     [GameTool(SessionStage.Exploration, SessionStage.Resolution, MaxCallsPerTurn = 1)]
     public async Task<GettingBetterOutcomeDto> GettingBetter()
@@ -151,11 +169,12 @@ public sealed partial class CharacterTools(
         return CreateCharacterDto(character);
     }
 
-    [Description("Use, consume, spend, or throw ONE of an item the character carries (a lantern hurled, a potion drunk, a torch spent, a herb brewed). Identify it by the description shown in Game State. One unit is used, or one use of an item that has uses; the item is removed when the last is gone, and a healing item heals -- the result says by how much. An item that is not one-time use and does nothing to the character (a knife, a key, a token) is kept. Call this whenever the fiction consumes an item so the inventory stays true — never merely narrate an item as used up. Food on the sheet is eaten the same way: name it 'food' and one day of it is spent. The result's effect says what the item did to the character; it did nothing more.")]
+    [Description("Use, consume, spend, or throw ONE of an item the character carries (a lantern hurled, a potion drunk, a torch spent, a herb brewed). Identify it by the description shown in Game State. One unit is used, or one use of an item that has uses; the item is removed when the last is gone, and a healing item heals -- the result says by how much. An item that is not one-time use and does nothing to the character (a knife, a key, a token) is kept, unless leftBehind says it does not come back. Call this whenever the fiction consumes an item so the inventory stays true — never merely narrate an item as used up. Food on the sheet is eaten the same way: name it 'food' and one day of it is spent. The result's effect says what the item did to the character; it did nothing more.")]
     [GameTool(SessionStage.Exploration, SessionStage.Combat, SessionStage.Resolution)]
     public async Task<ItemUseOutcomeDto> UseItemFromCharacterInventory(
         [Description("Description of the inventory item to use, exactly as shown in Game State")] string itemDescription,
-        [Description("True only when the character drinks, eats or swallows it themselves. False when it is thrown, poured, smeared on a blade or given to someone.")] bool swallowedByTheCharacter = false)
+        [Description("True only when the character drinks, eats or swallows it themselves. False when it is thrown, poured, smeared on a blade or given to someone.")] bool swallowedByTheCharacter = false,
+        [Description("True when the item does not come back to the pack after this use: thrown away, left where it was set or tied, broken, burnt up. False when the character still has it afterwards (a knife that cut, a key that turned).")] bool leftBehind = false)
     {
         var character = await RequireCharacter();
         // Food is a number on the sheet, not an item, and Game State prints it as "Food: 4 days". In play
@@ -169,6 +188,16 @@ public sealed partial class CharacterTools(
         }
 
         var item = RequireItem(character, itemDescription);
+        // Using a lasting item keeps it. Seventh simulated run: a heavy chain knotted round a bell and a bear
+        // trap set by the stairs were both still in the pack afterwards.
+        if (leftBehind && !item.IsSpentByUse)
+        {
+            character.SellItem(item.Id, 0);
+            await charactersRepository.Save(character);
+            return new ItemUseOutcomeDto(0, false, CreateCharacterDto(character),
+                Left: $"{item.Description}: left behind, {(item.Quantity > 0 ? $"{item.Quantity} left" : "gone from the pack")}.");
+        }
+
         var outcome = await characterService.UseItem(character, item.Id, swallowedByTheCharacter);
         var test = outcome.PoisonTest;
         return new ItemUseOutcomeDto(outcome.HpHealed, outcome.InfectionCured, CreateCharacterDto(character),
@@ -179,8 +208,6 @@ public sealed partial class CharacterTools(
 
     /// <summary>What is left of an item after one use, in words. Sixth simulated run: gravebloom x2, one used,
     /// was told "quantity 0" for two turns against a sheet that said x1.</summary>
-    // ponytail: a lasting item the story destroys (a lantern hurled) stays on the sheet unless the narrator
-    // sells it at 0, which a fight does not allow; a flag on this tool if that starts to matter.
     private static string Left(InventoryItem item) => (item.Quantity, item.Uses) switch
     {
         _ when !item.IsSpentByUse => $"{item.Description}: kept, using it does not use it up.",

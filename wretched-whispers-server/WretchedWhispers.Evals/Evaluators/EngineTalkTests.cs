@@ -12,6 +12,7 @@ public class EngineTalkTests
     [InlineData("damage taken 2, and the domain reports the worst — isDead true, current HP 0.", "the domain")]
     [InlineData("damage taken 2, and the domain reports the worst — isDead true, current HP 0.", "isDead")]
     [InlineData("Your numbers, straight from Game State: HP 2/2.", "Game State")]
+    [InlineData("Say how: MaxDamage for your attack, or ReduceDamageTaken.", "ReduceDamageTaken")]
     [InlineData("(Retaliation breakdown: roll 10, modifier 0, DR 14; baseDamageRoll 4, armorReduction 3 → 1 damage.)", "baseDamageRoll")]
     public void Find_ReportsEngineVocabulary(string narration, string expected)
     {
