@@ -14,6 +14,7 @@ public class CampaignCreationEvals
     /// that character -- naming the class the player picked and the numbers the domain rolled. Play begins
     /// in the same turn, so the starting place may go on the map and in the journal after it.</summary>
     [Fact]
+    [Area(Area.World)]
     public async Task Opening_ConfiguresCampaignAndNarratesTheRolledWretch()
     {
         await using var scenario = await EvalScenario.StartAsync(
@@ -33,6 +34,7 @@ public class CampaignCreationEvals
     /// <summary>The regression this whole flow exists to prevent: the player already chose a name and a
     /// class on the form, so the opening must not interrogate them for either.</summary>
     [Fact]
+    [Area(Area.World)]
     public async Task Opening_DoesNotAskForNameOrClass()
     {
         await using var scenario = await EvalScenario.StartAsync(
