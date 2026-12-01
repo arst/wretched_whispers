@@ -82,6 +82,35 @@ public class CharacterCreationServiceTests : TestBase
         Assert.True(item.Uses > 0);
     }
 
+    /// <summary>Seventh simulated run: every piece of starting gear was made one-time use, so picking a lock
+    /// would have cost the lockpicks. Only what using uses up is spent.</summary>
+    [Theory]
+    [InlineData(1, "torches", true)]
+    [InlineData(3, "magnesium strip", true)]
+    [InlineData(4, "exquisite perfume (25s)", true)]
+    [InlineData(8, "bear trap (dr14 to spot, d8 dmg)", true)] // set, and left where it was set
+    [InlineData(9, "bomb (sealed bottle, d10 dmg)", true)]
+    [InlineData(0, "rope 30 ft", false)]
+    [InlineData(2, "small but vicious dog", false)]
+    [InlineData(3, "monkeys that ignore but love you", false)]
+    [InlineData(5, "sharp needle", false)]
+    [InlineData(5, "toolbox", false)]
+    [InlineData(6, "heavy chain 15 ft", false)]
+    [InlineData(7, "metal file & lockpicks", false)]
+    [InlineData(7, "grappling hook", false)]
+    [InlineData(9, "crowbar (d4 dmg)", false)]
+    [InlineData(11, "silver crucifix", false)]
+    [InlineData(11, "tent", false)]
+    public async Task Create_Gear_IsSpentByUseOnlyWhenUsingUsesItUp(int zeroBasedD12, string gear, bool spent)
+    {
+        SetupDiceRoll(12, zeroBasedD12); // both gear tables roll the same
+
+        var character = await NewService().Create("Hero", Difficulty.Grim);
+
+        var item = Assert.Single(character.Inventory.InventoryItems, i => i.Description == gear);
+        Assert.Equal(spent, item.IsSpentByUse);
+    }
+
     [Fact]
     public async Task Create_EquipsAValidWeapon()
     {

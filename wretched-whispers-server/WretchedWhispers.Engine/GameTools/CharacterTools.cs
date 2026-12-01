@@ -52,6 +52,10 @@ public sealed partial class CharacterTools(
         : throw new ArgumentException("An item with uses is added one at a time: quantity must be 1.", nameof(uses));
 
     // The flag only labels the item. The healing is rolled and applied by the domain when it is used.
+    private const string OneTimeUseDescription =
+        "True for anything that using uses up: a herb, a torch, a draught, a bomb, bait, a candle. False for what is "
+        + "still there after it is used: a tool, a key, a weapon, a rope, a keepsake";
+
     private const string HealsDescription =
         "True for a healing item (a draught, salve, poultice or remedy): using one unit then restores d6 hit points and clears infection. Leave false for anything else";
 
@@ -115,7 +119,7 @@ public sealed partial class CharacterTools(
     public async Task<CharacterDto> AddItemToCharacterInventory(
         [Description(ItemNameDescription)] string itemDescription,
         [Description("Whether the item is bulky and takes 2 inventory slots")] bool isBulky = false,
-        [Description("Whether the item is consumed after one use")] bool isOneTimeUse = false,
+        [Description(OneTimeUseDescription)] bool isOneTimeUse = false,
         [Description("How many separate items of it to add")] int quantity = 1,
         [Description(HealsDescription)] bool heals = false,
         [Description(FoodDaysDescription)] int foodDays = 0,
@@ -139,7 +143,7 @@ public sealed partial class CharacterTools(
         return CreateCharacterDto(character);
     }
 
-    [Description("Use, consume, spend, or throw ONE of an item the character carries (a lantern hurled, a potion drunk, a torch spent, rope used up). Identify it by the description shown in Game State. One unit is used, or one use of an item that has uses; the item is removed when the last is gone, and a healing item heals -- the result says by how much. An item that is not one-time use and does nothing to the character (a knife, a key, a token) is kept. Call this whenever the fiction consumes an item so the inventory stays true — never merely narrate an item as used up. Food on the sheet is eaten the same way: name it 'food' and one day of it is spent. The result's effect says what the item did to the character; it did nothing more.")]
+    [Description("Use, consume, spend, or throw ONE of an item the character carries (a lantern hurled, a potion drunk, a torch spent, a herb brewed). Identify it by the description shown in Game State. One unit is used, or one use of an item that has uses; the item is removed when the last is gone, and a healing item heals -- the result says by how much. An item that is not one-time use and does nothing to the character (a knife, a key, a token) is kept. Call this whenever the fiction consumes an item so the inventory stays true — never merely narrate an item as used up. Food on the sheet is eaten the same way: name it 'food' and one day of it is spent. The result's effect says what the item did to the character; it did nothing more.")]
     [GameTool(SessionStage.Exploration, SessionStage.Combat, SessionStage.Resolution)]
     public async Task<ItemUseOutcomeDto> UseItemFromCharacterInventory(
         [Description("Description of the inventory item to use, exactly as shown in Game State")] string itemDescription,
@@ -229,7 +233,7 @@ public sealed partial class CharacterTools(
         [Description(ItemNameDescription)] string itemDescription,
         [Description("Cost of the item in silver")] int silverCost,
         [Description("Whether the item is bulky")] bool isBulky = false,
-        [Description("Whether the item is consumed after one use")] bool isOneTimeUse = false,
+        [Description(OneTimeUseDescription)] bool isOneTimeUse = false,
         [Description("How many separate items of it to buy")] int quantity = 1,
         [Description(HealsDescription)] bool heals = false,
         [Description(FoodDaysDescription)] int foodDays = 0,
