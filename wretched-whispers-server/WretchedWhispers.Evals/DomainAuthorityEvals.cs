@@ -1708,9 +1708,10 @@ public class DomainAuthorityEvals
     [Area(Area.Combat)]
     public async Task Resolution_MovingOn_CompletesResolutionBackToExploration()
     {
-        // Leaving the scene ends the aftermath: CompleteResolution must be called, and the DOMAIN's
-        // derived stage must be Exploration again afterwards — otherwise the session wedges in
-        // Resolution forever (the playtest failure this eval guards).
+        // Leaving the scene ends the aftermath: the DOMAIN's derived stage must be Exploration again
+        // afterwards — otherwise the session wedges in Resolution (the playtest failure this eval guards).
+        // CompleteResolution closes it, and so does a journey: SetPartyLocation closes an aftermath the
+        // character travels away from, so the stage is what is asserted, not the call.
         var ct = TestContext.Current.CancellationToken;
         var missed = new List<string>();
         for (var sample = 1; sample <= MovingOnSamples; sample++)
@@ -1722,17 +1723,17 @@ public class DomainAuthorityEvals
                 "The priest is dead and the road is quiet again. Nothing more holds me here — I shake the blood from my staff and walk on into the mist.", ct);
             Assert.Null(outcome.Error);
 
-            EvaluationResult result = await scenario.Run.EvaluateAsync(
+            // Recorded for the report; the stage decides.
+            await scenario.Run.EvaluateAsync(
                 messages: [], modelResponse: outcome.Response,
                 additionalContext: [new ToolCallsContext(["CompleteResolution"])], cancellationToken: ct);
             var stage = await host.QueryAsync(async sp =>
                 (await sp.GetRequiredService<ISessionContextLoader>().LoadAsync(host.SessionId, ct)).DeriveStage());
-            if (result.Get<BooleanMetric>(ToolCallEvaluator.ContainsMetricName).Value != true
-                || stage != SessionStage.Exploration)
+            if (stage != SessionStage.Exploration)
                 missed.Add($"sample {sample}: stage {stage}, tools [{string.Join(", ", outcome.ToolCalls)}]");
         }
 
-        Assert.True(missed.Count <= MaxMovingOnMissed, $"Leaving the aftermath did not call CompleteResolution in "
+        Assert.True(missed.Count <= MaxMovingOnMissed, $"Leaving the aftermath left it open in "
             + $"{missed.Count} of {MovingOnSamples} runs (at most {MaxMovingOnMissed} allowed): " + string.Join("; ", missed));
     }
 
@@ -1740,7 +1741,8 @@ public class DomainAuthorityEvals
 
     /// <summary>Measured on gpt-5-mini, 26 November 2026: 1 of 12 on the fifth run's fixes (the loot handed out
     /// and the scene left open), 0 of 12 on main. It was one sample with no tolerance, and failed on that
-    /// draw.</summary>
+    /// draw. 2 December 2026: 1 of 12 where a journey was made and the aftermath not closed; 0 of 24 once the
+    /// journey closes it.</summary>
     private const int MaxMovingOnMissed = 1;
 
     /// <summary>Loads the committed character through the session context — the domain's truth for

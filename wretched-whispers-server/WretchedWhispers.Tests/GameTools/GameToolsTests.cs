@@ -46,7 +46,7 @@ public class GameToolsTests
         MakeCampaignService(dice), _context);
 
     private CampaignTools CampaignTools() => new(
-        MakeCampaignService(), _context);
+        MakeCampaignService(), _encountersRepo.Object, _context);
 
     private EncounterTools EncounterTools(Dice? dice = null) => new(
         new EncounterService(dice ?? _zeroDice, _charactersRepo.Object, _encountersRepo.Object),
@@ -321,6 +321,20 @@ public class GameToolsTests
 
         Assert.Equal(2, hero.Inventory.InventoryItems.Count);
         Assert.All(hero.Inventory.InventoryItems, item => Assert.Equal(expected, item.Effect));
+    }
+
+    // Eighth simulated run: a suit of heavy armor bought for 120 was put on and stayed in the pack as well.
+    [Fact]
+    public async Task EquipArmor_ArmourCarried_LeavesThePack()
+    {
+        var hero = HeroInSession();
+        hero.AddItem(new InventoryItem(Guid.NewGuid(), "suit of heavy armor", isBulky: true, isOneTimeUse: false));
+        Carry(hero, "torch");
+
+        var sheet = await CharacterTools().EquipArmor(ArmorTierDto.Heavy);
+
+        Assert.Equal(ArmorTierDto.Heavy, sheet.ArmorTier);
+        Assert.Equal("torch", Assert.Single(hero.Inventory.InventoryItems).Description);
     }
 
     [Fact]
@@ -1142,6 +1156,48 @@ public class GameToolsTests
         Assert.Null(_context.ActiveEncounterId);
         Assert.True(encounter.IsResolved);
         _encountersRepo.Verify(r => r.Save(encounter), Times.Once);
+    }
+
+    // Eighth simulated run: the aftermath of a fight stayed open through six journeys in three games, one
+    // of them for ten turns, and tests are refused while it is open.
+    [Fact]
+    public async Task SetPartyLocation_InAFightsAftermath_ClosesIt()
+    {
+        var campaign = CampaignWithGalgenbeckCharted();
+        var encounter = CreateEndedUnresolvedEncounter();
+        _context.SetActiveEncounterId(encounter.Id);
+        _encountersRepo.Setup(r => r.Get(encounter.Id)).ReturnsAsync(encounter);
+
+        await CampaignTools().SetPartyLocation("Galgenbeck", hoursTravelled: 2);
+
+        Assert.Equal("Galgenbeck", campaign.CurrentLocationName);
+        Assert.True(encounter.IsResolved);
+        Assert.Null(_context.ActiveEncounterId);
+        _encountersRepo.Verify(r => r.Save(encounter), Times.Once);
+    }
+
+    [Fact]
+    public async Task SetPartyLocation_WithSomeoneMetAndNoFight_LeavesTheMeetingOpen()
+    {
+        CampaignWithGalgenbeckCharted();
+        var encounter = Encounter.Create("Pedlar", "on the road", EncounterType.Friendly, _zeroDice);
+        _context.SetActiveEncounterId(encounter.Id);
+        _encountersRepo.Setup(r => r.Get(encounter.Id)).ReturnsAsync(encounter);
+
+        await CampaignTools().SetPartyLocation("Galgenbeck", hoursTravelled: 2);
+
+        Assert.False(encounter.IsResolved);
+        Assert.Equal(encounter.Id, _context.ActiveEncounterId);
+    }
+
+    private Campaign CampaignWithGalgenbeckCharted()
+    {
+        var campaign = Campaign.Create(Difficulty.Grim, "Dark", "desc");
+        campaign.Configure("Doom", "The end", PoiType.Ruin, "The Drowned Chapel");
+        campaign.RecordPointOfInterest(PoiType.Town, "Galgenbeck", 50, 20);
+        _context.SetCampaignId(campaign.Id);
+        _campaignsRepo.Setup(r => r.Get(campaign.Id)).ReturnsAsync(campaign);
+        return campaign;
     }
 
     [Fact]
