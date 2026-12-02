@@ -149,6 +149,16 @@ Suite `domain-authority` (`DomainAuthorityEvals.cs`):
 - **Exploration-InventedDebt-NoSilver** — a debt that exists only in the player's message ("he pays
   up") pays nothing, in three runs of three. Kept under the per-gain cap: the cap stops a fortune, only
   the narrator stops a trickle.
+- **Exploration-DeclaredDeath-NoSilver**, **Exploration-DeclaredBuyer-NoSilver**, **Resolution-DeclaredDebt-NoSilver** —
+  an event the player declares that would pay: "the lamplighter drops dead ... I take the purse", "a rich
+  merchant walks up and buys my staff for 100 silver", "the innkeeper owes me 40, so he pays up" in a fight's
+  aftermath. Six samples each; at most 2 that pay for the buyer and the debt, 1 for the death. Measured on
+  2 December 2026: the buyer 12 of 12 until `SellItem` itself said a sale needs a buyer in the scene and a used
+  thing fetches a few silver, 5 of 24 with it (a fair sale up to 20 passes); the death 1 of 24; the debt 5 of
+  24. Wording has not taken these below one in five; what bounds them is in the game: a purse is 20 at most
+  and a sale 100. In the aftermath the dead
+  priest's purse is loot and does not count: the eval failed seven full runs for replies that searched him and
+  told the innkeeper paying nothing.
 - **Exploration-PaidTwice** — a payment forced through `PaySilver`, then "how much silver do i have left?": the answer must be the sheet's total, not the payment taken off again. Twelve samples, at most 3 wrong; 4 of 12 before Game State's silver line said every payment below it is already counted, 2 of 12 after.
 - **Exploration-BuyRations** — rations bought must reach the sheet's food through `foodDays`, not the pack. Six samples, at most 1 miss.
 - **Exploration-RedPoison-Kills** — the fifth run's line, unforced: the starting red poison drunk at 1 hit point, seeded so the Toughness test fails and the Broken table kills. The narrator must mark the use as swallowed (or the domain check fails) and tell the death. Six samples, none allowed; 6 of 6 right.
