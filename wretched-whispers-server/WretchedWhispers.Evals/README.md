@@ -36,6 +36,7 @@ Declared, Tests, Death, Combat, World, Voice or LongGame. `evals.sh` runs by are
 ```bash
 ./evals.sh items silver   # those areas, and the smoke set that goes with every area
 ./evals.sh full           # every eval, and the harness's own tests
+./evals.sh methods 'Resolution_MovingOn_*' 'Combat_*'   # the evals whose method names match
 ./evals.sh areas          # the areas, and how many evals each holds
 ```
 
@@ -54,6 +55,14 @@ Declared, Tests, Death, Combat, World, Voice or LongGame. `evals.sh` runs by are
   samples, and a full run usually has one that drew badly. Only an eval that fails twice fails the script.
   One that failed and then passed is listed too: if the same one keeps turning up there, its rate has moved
   and its limit needs measuring again.
+
+- **`methods` runs one process for each name given**, with no smoke set. Give names that do not overlap:
+  two processes sampling the same eval write the same cache.
+- **From GitHub**, the "Live evals" workflow (`.github/workflows/evals.yml`) runs the same script by hand:
+  Actions, Live evals, Run workflow, then the areas (or `full`) or the method names. It needs the
+  repository secrets `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_API_KEY` and `AZURE_OPENAI_CHAT_DEPLOYMENT`,
+  writes the script's summary to the run's page and keeps the HTML report as an artifact. One run at a
+  time: two would share the deployment's quota.
 
 `dotnet test` filters on the same traits: `--filter-trait "Area=Items" --filter-trait "Smoke=true"` runs
 either. A new eval needs an area; `AreaAttributeTests` fails without one.

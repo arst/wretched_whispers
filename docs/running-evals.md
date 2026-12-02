@@ -14,7 +14,8 @@ dotnet test wretched-whispers-server/WretchedWhispers.Evals
 ```
 
 A full run on fresh samples takes an hour or more. `wretched-whispers-server/WretchedWhispers.Evals/evals.sh`
-runs one area at a time (`./evals.sh items`); see the README beside it.
+runs one area at a time (`./evals.sh items`); see the README beside it. The "Live evals" workflow runs
+the same script from the Actions tab, by area or by eval name.
 
 ## Results and reports
 
