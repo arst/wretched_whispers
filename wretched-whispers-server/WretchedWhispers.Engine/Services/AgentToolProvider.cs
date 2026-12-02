@@ -53,7 +53,7 @@ public sealed class AgentToolProvider(
             [typeof(CharacterTools)] = new CharacterTools(
                 charactersRepository, characterService, encounterService, campaignService, sessionContext),
             [typeof(CampaignTools)] = new CampaignTools(
-                campaignService, sessionContext),
+                campaignService, encountersRepository, sessionContext),
             [typeof(EncounterTools)] = new EncounterTools(
                 encounterService, encountersRepository, campaignService, sessionContext),
             [typeof(DiceTools)] = new DiceTools(dice)

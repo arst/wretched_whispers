@@ -398,6 +398,13 @@ public sealed partial class CharacterTools(
         };
         var character = await RequireCharacter();
         character.Wear(new Armor(tier), silverCost);
+        // Armour is worn, not carried. Eighth simulated run: a suit of heavy armor bought into the pack for
+        // 120 was put on and stayed in the pack as well.
+        // ponytail: the first carried thing named armour, whatever its weight; spare armour would go too.
+        if (tier is not ArmorTier.None
+            && character.Inventory.InventoryItems.FirstOrDefault(item => NamesArmour().IsMatch(item.Description))
+                is { } carried)
+            character.SellItem(carried.Id, 0);
         await charactersRepository.Save(character);
         return CreateCharacterDto(character);
     }
@@ -489,6 +496,9 @@ public sealed partial class CharacterTools(
     // ponytail: any item whose name holds the word; a painted shield-boss kept as a trinket would be worn too.
     [GeneratedRegex(@"\bshield\b", RegexOptions.IgnoreCase)]
     private static partial Regex NamesAShield();
+
+    [GeneratedRegex(@"\barmou?r\b", RegexOptions.IgnoreCase)]
+    private static partial Regex NamesArmour();
 
     [GeneratedRegex(@"\b(food|rations?)\b", RegexOptions.IgnoreCase)]
     private static partial Regex NamesTheFood();

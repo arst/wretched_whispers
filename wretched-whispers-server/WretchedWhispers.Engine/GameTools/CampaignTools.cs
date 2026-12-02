@@ -2,6 +2,7 @@ using System.ComponentModel;
 using WretchedWhispers.Core.Campaigns;
 using WretchedWhispers.Core.Campaigns.Time;
 using WretchedWhispers.Core.Campaigns.World;
+using WretchedWhispers.Core.Encounters;
 using WretchedWhispers.Engine.GameTools.Models;
 using WretchedWhispers.Engine.Services;
 
@@ -15,6 +16,7 @@ namespace WretchedWhispers.Engine.GameTools;
 [Description("Manage the campaign: configure its setting and pace, and advance time. The campaign starts automatically once it is configured and a player has joined.")]
 public sealed class CampaignTools(
     CampaignService campaignService,
+    IEncountersRepository encountersRepository,
     SessionContext sessionContext)
 {
     private Guid RequireCampaignId() =>
@@ -92,7 +94,20 @@ public sealed class CampaignTools(
         [Description("Hours the journey there took, at least 1")] int hoursTravelled)
     {
         ToolGuard.Positive(hoursTravelled, nameof(hoursTravelled), "a journey takes at least 1 hour");
-        return await campaignService.TravelTo(RequireCampaignId(), locationName, hoursTravelled);
+        var outcome = await campaignService.TravelTo(RequireCampaignId(), locationName, hoursTravelled);
+
+        // The character has left the place of the fight, so its aftermath is over. Eighth simulated run: it
+        // stayed open through six journeys in three games, one of them for ten turns, and tests are refused
+        // while it is open.
+        if (sessionContext.ActiveEncounterId is { } encounterId
+            && await encountersRepository.Get(encounterId) is { IsEnded: true, IsResolved: false } encounter)
+        {
+            encounter.Resolve();
+            await encountersRepository.Save(encounter);
+            sessionContext.ClearActiveEncounter();
+        }
+
+        return outcome;
     }
 
     private static CampaignDto CreateCampaignDto(Campaign campaign) => new(
