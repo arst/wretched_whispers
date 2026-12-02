@@ -3,6 +3,7 @@
 #
 #   ./evals.sh items silver    those areas, and the smoke set that goes with every area
 #   ./evals.sh full            every eval, and the harness's own tests
+#   ./evals.sh methods Resolution_MovingOn_* Combat_*    the evals whose method names match
 #   ./evals.sh areas           the areas, and how many evals each holds
 #
 # A change to one tool changes every request (all tools are offered every turn), so nothing replays from
@@ -24,7 +25,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 PROJECT="$HERE/WretchedWhispers.Evals.csproj"
 AREAS="$(grep -ohE '\[Area\(Area\.[A-Za-z]+' "$HERE"/*Evals.cs | sed 's/.*\.//' | sort | uniq -c)"
 
-usage() { sed -n '2,6p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+usage() { sed -n '2,7p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 [ $# -gt 0 ] || usage
 
 # One process for each area, EVALS_AT_ONCE of them side by side: a test class runs its evals one after
@@ -38,6 +39,11 @@ case "$1" in
         [ $# -eq 1 ] || usage
         while read -r _ area; do runs+=("--filter-trait Area=$area"); done < <(sort -rn <<<"$AREAS")
         runs+=("--filter-class *Tests") # the harness's own tests, which need no model
+        ;;
+    methods)
+        [ $# -gt 1 ] || usage
+        shift
+        for method in "$@"; do runs+=("--filter-method *.$method"); done
         ;;
     *)
         smoke="--filter-trait Smoke=true"

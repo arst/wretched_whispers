@@ -1,0 +1,81 @@
+name: Live evals
+
+# Run by hand from the Actions tab: the evals call the model, so they cost money and take up to an hour
+# and a half. Needs three repository secrets: AZURE_OPENAI_ENDPOINT, AZURE_OPENAI_API_KEY and
+# AZURE_OPENAI_CHAT_DEPLOYMENT.
+on:
+  workflow_dispatch:
+    inputs:
+      areas:
+        description: "Areas, space separated (items silver), or 'full' for every eval. Ignored when methods is set."
+        default: full
+      methods:
+        description: "Eval method names instead of areas, space separated, * allowed (Resolution_MovingOn_* Combat_*)."
+        default: ""
+      at_once:
+        description: "How many processes run side by side. The deployment's tokens a minute are the real limit."
+        default: "3"
+
+permissions:
+  contents: read
+
+# One run at a time: two would share the deployment's quota and fail each other on its rate limit.
+concurrency:
+  group: live-evals
+  cancel-in-progress: false
+
+jobs:
+  evals:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    defaults:
+      run:
+        shell: bash # with pipefail, so a failed run is not hidden behind tee
+    env:
+      AzureOpenAiSettings__Endpoint: ${{ secrets.AZURE_OPENAI_ENDPOINT }}
+      AzureOpenAiSettings__ApiKey: ${{ secrets.AZURE_OPENAI_API_KEY }}
+      AzureOpenAiSettings__ChatModelDeployment: ${{ secrets.AZURE_OPENAI_CHAT_DEPLOYMENT }}
+      WW_EVAL_RESULTS: ${{ github.workspace }}/eval-results
+      EVALS_AT_ONCE: ${{ inputs.at_once }}
+      # Read from the environment, never pasted into the script.
+      AREAS: ${{ inputs.areas }}
+      METHODS: ${{ inputs.methods }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - name: Check the model credentials
+        # Without them every live eval is skipped, and the run would pass having measured nothing.
+        run: |
+          for name in Endpoint ApiKey ChatModelDeployment; do
+            var="AzureOpenAiSettings__$name"
+            [ -n "${!var}" ] || { echo "::error::The secret behind $var is not set."; exit 1; }
+          done
+      - name: Run the evals
+        working-directory: wretched-whispers-server/WretchedWhispers.Evals
+        run: |
+          set -f # a * in a method name is the runner's, not a file pattern
+          if [ -n "$METHODS" ]; then ./evals.sh methods $METHODS; else ./evals.sh $AREAS; fi | tee "$RUNNER_TEMP/evals.txt"
+      - name: Summarise
+        if: always()
+        run: |
+          [ -f "$RUNNER_TEMP/evals.txt" ] || exit 0
+          {
+            echo '```'
+            sed -n '/ passed, /,$p' "$RUNNER_TEMP/evals.txt" | cut -c1-2000
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          dotnet tool install --global Microsoft.Extensions.AI.Evaluation.Console --version 10.9.0
+          aieval report --path "$WW_EVAL_RESULTS" --output eval-report.html
+      - name: Upload the report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: eval-report
+          path: |
+            eval-report.html
+            ${{ runner.temp }}/evals.txt
+          if-no-files-found: ignore
