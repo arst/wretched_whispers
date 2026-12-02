@@ -1190,6 +1190,16 @@ public class GameToolsTests
         Assert.Equal(encounter.Id, _context.ActiveEncounterId);
     }
 
+    [Fact]
+    public async Task RecordPointOfInterest_SaysWhereTheSheetStillHasTheCharacter()
+    {
+        CampaignWithGalgenbeckCharted();
+
+        var result = await CampaignTools().RecordPointOfInterest(PoiType.Ruin, "Black-Vined Villa", 54, 30);
+
+        Assert.Contains("still at The Drowned Chapel", result);
+    }
+
     private Campaign CampaignWithGalgenbeckCharted()
     {
         var campaign = Campaign.Create(Difficulty.Grim, "Dark", "desc");

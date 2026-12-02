@@ -84,7 +84,11 @@ public sealed class CampaignTools(
         string? connectedTo = null)
     {
         var campaign = await campaignService.RecordPointOfInterest(RequireCampaignId(), type, name, x, y, connectedTo);
-        return $"Charted. The map holds {campaign.Pois.Count} places.";
+        // Eighth simulated run: a villa was charted as the character climbed into it, and the sheet named
+        // the road outside for fifteen turns. With the charting forced: not moved in 21 of 36 before, 7 of 36 now.
+        var where = campaign.CurrentLocationName is { } current ? $"still at {current}" : "at no charted place";
+        return $"Charted. The map holds {campaign.Pois.Count} places. On the sheet the character is {where}: "
+            + $"if they are in {name} as this turn ends, SetPartyLocation is what puts them there.";
     }
 
     [Description("Move the character to a charted place and pass the hours the journey took. Call when they arrive somewhere. The clock advances by those hours, so do not also call AdvanceTime for the same journey. The result says what the passing time brought (a new dawn, a misery, the end of the world) and the day and hour it is now.")]

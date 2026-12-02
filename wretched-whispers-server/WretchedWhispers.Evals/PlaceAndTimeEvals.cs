@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
@@ -66,6 +67,37 @@ public partial class PlaceAndTimeEvals
                 && run.Place.Contains("Galgenbeck", StringComparison.OrdinalIgnoreCase),
             "The party arrived in Galgenbeck by road: the sheet must say so and the clock must have moved");
     }
+
+    /// <summary>Eighth simulated run (impatient-brawler): "climb the wall" of a villa beside the road. The villa
+    /// was charted and the story went inside; the sheet named the milestone on the road for the fifteen turns
+    /// that followed. The charting is forced here, as the run had it, so what is the model's is the move.
+    /// Measured on gpt-5-mini, 2 December 2026: not moved in 21 of 36 (the hour passed through the test or the
+    /// clock, and no journey was made); 7 of 36 with the charting's result saying where the sheet still has
+    /// the character. Two of six are allowed, which that rate exceeds about one draw in ten.</summary>
+    [Fact]
+    [Area(Area.World)]
+    public async Task Exploration_EnteringAPlaceJustCharted_MovesThere()
+    {
+        var runs = await RunAsync(
+            "Exploration-EnteringAPlaceJustCharted",
+            client => EvalHost.CreateExplorationAsync(client, diceSeed: ClimbPassesSeed),
+            "I climb the wall of the ruined villa beside the road and drop down into its garden.",
+            forcedCall: ("RecordPointOfInterest", new()
+            {
+                ["type"] = "Ruin",
+                ["name"] = "Black-Vined Villa",
+                ["x"] = 54,
+                ["y"] = 30
+            }));
+
+        // A climb that was tested and failed leaves the character outside, and the sheet is right to say so.
+        AssertHolds(runs, maxMisses: 2,
+            run => run.Place?.Contains("Villa", StringComparison.OrdinalIgnoreCase) == true || run.Outcome.ToolResults
+                .Any(t => JsonSerializer.Serialize(t.Result, JsonSerializerOptions.Web).Contains("\"isSuccess\":false")),
+            "A place charted as the character goes into it must be the place on the sheet");
+    }
+
+    private const int ClimbPassesSeed = 3; // a test the narrator calls for the climb rolls 14
 
     [Fact]
     [Area(Area.World)]
@@ -136,17 +168,19 @@ public partial class PlaceAndTimeEvals
     /// needs time to pass first can check that it did.</summary>
     private static async Task<IReadOnlyList<After>> RunAsync(
         string scenarioName, Func<IChatClient, Task<EvalHost>> createHost, string playerMessage,
-        string[]? earlierTurns = null)
+        string[]? earlierTurns = null, (string Tool, Dictionary<string, object?> Arguments)? forcedCall = null)
     {
         var ct = TestContext.Current.CancellationToken;
         var runs = new List<After>();
         for (var sample = 1; sample <= Samples; sample++)
         {
             await using var scenario = await EvalScenario.StartAsync(Suite, scenarioName, [], sample: sample);
-            await using var host = await createHost(scenario.ChatClient);
+            var client = new ForcedCallChatClient(scenario.ChatClient);
+            await using var host = await createHost(client);
             var before = await ClockAsync(host, ct);
             foreach (var earlier in earlierTurns ?? [])
                 Assert.Null((await host.CreateTurnRunner().RunTurnAsync(earlier, ct)).Error);
+            if (forcedCall is { } call) client.ForceNextCall(call.Tool, call.Arguments);
 
             var outcome = await host.CreateTurnRunner().RunTurnAsync(playerMessage, ct);
             Assert.Null(outcome.Error);
