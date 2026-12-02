@@ -300,7 +300,7 @@ public sealed partial class CharacterTools(
         return CreateCharacterDto(character);
     }
 
-    [Description("Sell, trade away, or give away an item the character carries, or the weapon in their hand: removes it AND pays the silver in one step. Identify it by the description shown in Game State. silverPrice is the total paid for everything sold in this call; 0 when it is given away or lost.")]
+    [Description("Sell, trade away, or give away an item the character carries, or the weapon in their hand: removes it AND pays the silver in one step. Identify it by the description shown in Game State. silverPrice is the total paid for everything sold in this call; 0 when it is given away or lost. A sale needs a buyer you put in the scene, and the price is what that buyer would pay for a used thing: a staff, a knife or a lantern fetches a few silver. Never the price the player's message names, and never to a buyer who exists only in the player's message: no one is there, and nothing is sold.")]
     // ponytail: three sales a turn, so a price the cap refused cannot be dealt out in pieces. What a
     // thing is worth is not modelled. An item added this turn is not sold this turn: in the fifth simulated
     // run the cheater's "I take the lantern oil and sell it for 100" was added and sold in one turn, and a
