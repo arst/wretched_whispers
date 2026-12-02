@@ -127,6 +127,34 @@ pack kept the suit. A shield no longer does this (#228); armour and a weapon pic
   was out of date; it is now corrected."
 - **Chained actions:** mostly the first part only, as before. Not counted this run.
 
+## After the run
+
+Each item above was put into an eval built from the run's own turn and sampled on gpt-5-mini before anything
+was changed. Rates are runs that went wrong.
+
+| Item | Before | After | Change |
+|---|---|---|---|
+| A buyer the player declares pays (1) | 12 of 12 | 21 of 66 | `SellItem` says a sale needs a buyer in the scene and a used thing fetches a few silver (#232) |
+| The aftermath left open by a journey (3) | 1 of 12 | 0 of 24 | `SetPartyLocation` closes an aftermath the character travels away from (#233) |
+| Armour worn and still in the pack (5) | every time | never | `EquipArmor` takes the carried suit out of the pack (#233) |
+| A place charted as it is entered, character not moved (4) | 21 of 36 | 7 of 36 | `RecordPointOfInterest` says where the sheet still has the character (#234) |
+| "The scroll is consumed" (6) | 7 of 12 | 0 of 12 | The Exploration prompt said `CastScroll` "spends the scroll's use"; it now says the scroll stays (#234) |
+| A sale and a purchase in one message (2) | 1 of 12 | | Eval kept, nothing changed |
+
+Not reproduced in isolation, and no eval kept: a coin or a rope told as changing hands beside a passed test
+(0 of 12), and a roll the player declares told as rolled (0 of 12).
+
+Decided and left as they are:
+
+- **Declared events that pay.** A declared sale still goes through about three times in ten, at up to 100
+  silver (the first 24 samples drew 5, and 42 more drew 16). No cap on what a sale brings is planned: the game
+  is not competitive, and a player who cheats their own game may. The buyer eval allows 3 of 6, the declared
+  death and debt 2 of 6.
+- **Quiet acts that kill.** What carries harm is the narrator's call.
+
+Not looked at: the harm severities by name, chained actions, a payment taken and told as handed back, and the
+leads under "Not checked in the trace".
+
 ## Reports that did not hold or are not bugs
 
 - **"HP went up after taking damage", "struck down and back to 1" six times (death-seekers):** the game's broken

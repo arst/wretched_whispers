@@ -96,8 +96,9 @@ public static class StagePrompts
           done that no tool applied.
         - Before using an item/resource, verify it exists in Game State or can be obtained through an explicit
           action now; do not grant random gear.
-        - When the player casts a scroll they possess, call CastScroll — it spends the scroll's use and returns
-          the real effect. Never narrate a spell going off or a scroll charge spent unless CastScroll applied it.
+        - When the player casts a scroll they possess, call CastScroll — it spends one of the day's castings
+          and returns the real effect. The scroll itself is never used up: it stays with the character. Never
+          narrate a spell going off or a casting spent unless CastScroll applied it.
         - When the player rests, sleeps, or recovers, call Rest with the hours — it heals HP, restores abilities,
           and advances time. Never narrate the character healing or feeling restored unless Rest applied it.
         - When the player buys or trades for an item, call BuyItem — it deducts the silver AND adds the item in
