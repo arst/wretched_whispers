@@ -313,6 +313,34 @@ public class AgentToolProviderTests
         Assert.NotNull(await Call(tools, "Roll", new { diceExpression = "d4" }));
     }
 
+    /// <summary>Ninth run: a journey closed the aftermath, the narrator's CompleteResolution was then refused
+    /// three times running, and the turn ended in an error with the journey already made.</summary>
+    [Fact]
+    public async Task AftermathAlreadyClosed_CompleteResolution_IsAnsweredAndNotRefused()
+    {
+        var ctx = ResolutionContextWithEncounter();
+        var tools = _provider.GetTools(ctx).Tools;
+        ctx.ClearActiveEncounter(); // what SetPartyLocation does when the character travels away
+
+        var result = await Call(tools, "CompleteResolution");
+
+        Assert.Contains("already closed", $"{result}");
+        _encountersRepo.Verify(r => r.Save(It.IsAny<Encounter>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task InAFight_CompleteResolution_IsStillRefused()
+    {
+        var ctx = PlayContext();
+        ctx.ActiveEncounter = StartedEncounter();
+        var tools = _provider.GetTools(ctx).Tools;
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            Call(tools, "CompleteResolution").AsTask());
+
+        Assert.StartsWith("CompleteResolution cannot be called during a fight.", ex.Message);
+    }
+
     [Fact]
     public async Task ARoundThatEndsTheFight_OpensTheAftermathInTheSameTurn()
     {
