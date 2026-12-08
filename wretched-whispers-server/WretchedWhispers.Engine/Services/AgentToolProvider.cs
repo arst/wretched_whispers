@@ -132,10 +132,17 @@ internal sealed class StageGuard(AIFunction inner, SessionContext context, IRead
         AIFunctionArguments arguments, CancellationToken cancellationToken)
     {
         var stage = context.DeriveStage();
-        if (!stages.Contains(stage))
-            throw new InvalidOperationException(
-                $"{Name} cannot be called {GameToolCatalog.Phrase(stage)}. {WhatNow(stage)}");
-        return base.InvokeCoreAsync(arguments, cancellationToken);
+        if (stages.Contains(stage))
+            return base.InvokeCoreAsync(arguments, cancellationToken);
+
+        // Closing an aftermath that is already closed (a journey closes it too) is answered, not refused:
+        // refused, the narrator called it again until the turn ended in an error, the journey already made.
+        // ponytail: by name, the one tool that only leaves a stage; a flag on GameToolAttribute if a second comes.
+        if (Name == nameof(EncounterTools.CompleteResolution) && stage == SessionStage.Exploration)
+            return ValueTask.FromResult<object?>("The aftermath is already closed: there is nothing left to close.");
+
+        throw new InvalidOperationException(
+            $"{Name} cannot be called {GameToolCatalog.Phrase(stage)}. {WhatNow(stage)}");
     }
 
     private static string WhatNow(SessionStage stage) => stage switch
