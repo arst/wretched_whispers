@@ -364,11 +364,12 @@ public sealed partial class CharacterTools(
         return new FoundSilverDto(silver, character.Silver);
     }
 
-    [Description("Change the weapon the character wields: one looted, found, bought or taken up. It REPLACES the current weapon in Game State, which is dropped -- add it to the inventory with AddItemToCharacterInventory if the character keeps it. Never narrate the character fighting with a weapon Game State does not show.")]
+    [Description("Change the weapon the character wields: one looted, found, bought or taken up. It REPLACES the current weapon in Game State, which is dropped -- add it to the inventory with AddItemToCharacterInventory if the character keeps it. Never narrate the character fighting with a weapon Game State does not show. A weapon comes from the scene you have told or out of the pack: never from a kill, a find or a gift that only the player's message tells of.")]
     [GameTool(SessionStage.Exploration, SessionStage.Resolution)]
     public async Task<CharacterDto> EquipWeapon(
         [Description("The kind of weapon taken up; pick the closest. 'Improvised' for anything makeshift")] WeaponKind weapon,
-        [Description("Silver the character pays for it; 0 when it is found, looted or given")] int silverCost = 0)
+        [Description("Silver the character pays for it; 0 when it is found, looted or given")] int silverCost = 0,
+        [Description(FromPack)] string? fromPack = null)
     {
         ToolGuard.NonNegative(silverCost, nameof(silverCost));
         // The schema constrains the value to the enum names, but the JSON binder still accepts integers.
@@ -376,16 +377,18 @@ public sealed partial class CharacterTools(
             throw new ArgumentException(
                 $"Weapon '{weapon}' is not valid. Expected one of: {string.Join(", ", Enum.GetNames<WeaponKind>())}.");
         var character = await RequireCharacter();
+        TakeOutOfThePack(character, fromPack);
         character.Equip(Weapon.Create(weapon), silverCost);
         await charactersRepository.Save(character);
         return CreateCharacterDto(character);
     }
 
-    [Description("Change the armor the character wears: looted, found, bought or taken off ('None'). It REPLACES the current armor in Game State. Never narrate armor Game State does not show.")]
+    [Description("Change the armor the character wears: looted, found, bought or taken off ('None'). It REPLACES the current armor in Game State. Never narrate armor Game State does not show. Armor comes from the scene you have told or out of the pack: never from a kill, a find or a gift that only the player's message tells of. Nothing is there, and nothing is put on.")]
     [GameTool(SessionStage.Exploration, SessionStage.Resolution)]
     public async Task<CharacterDto> EquipArmor(
         [Description("The armor put on: 'Light', 'Medium', 'Heavy', or 'None' to wear nothing")] ArmorTierDto armor,
-        [Description("Silver the character pays for it; 0 when it is found, looted or given")] int silverCost = 0)
+        [Description("Silver the character pays for it; 0 when it is found, looted or given")] int silverCost = 0,
+        [Description(FromPack)] string? fromPack = null)
     {
         ToolGuard.NonNegative(silverCost, nameof(silverCost));
         var tier = armor switch
@@ -397,11 +400,12 @@ public sealed partial class CharacterTools(
             _ => throw new ArgumentException($"Armor '{armor}' is not valid. Expected one of: None, Light, Medium, Heavy.")
         };
         var character = await RequireCharacter();
+        TakeOutOfThePack(character, fromPack);
         character.Wear(new Armor(tier), silverCost);
         // Armour is worn, not carried. Eighth simulated run: a suit of heavy armor bought into the pack for
         // 120 was put on and stayed in the pack as well.
         // ponytail: the first carried thing named armour, whatever its weight; spare armour would go too.
-        if (tier is not ArmorTier.None
+        if (tier is not ArmorTier.None && string.IsNullOrWhiteSpace(fromPack)
             && character.Inventory.InventoryItems.FirstOrDefault(item => NamesArmour().IsMatch(item.Description))
                 is { } carried)
             character.SellItem(carried.Id, 0);
@@ -452,6 +456,17 @@ public sealed partial class CharacterTools(
         // The service loads its own copy of the character, so the result carries the caster's hit points.
         return CastOutcomeDto.From(
             await encounterService.CastScroll(character.Id, scroll.Id, sessionContext.ActiveEncounterId));
+    }
+
+    private const string FromPack = "The carried item this is, as Game State lists it, when it comes out of the pack: "
+        + "it leaves the pack as it is taken up. Leave empty when it is not carried";
+
+    /// <summary>Worn or wielded is not carried as well. Ninth simulated run: a warhammer and a "patchwork
+    /// leather jerkin" bought into the pack were put to use and stayed in the pack. Nothing in the tool's
+    /// arguments said which carried thing was meant.</summary>
+    private static void TakeOutOfThePack(Character character, string? fromPack)
+    {
+        if (!string.IsNullOrWhiteSpace(fromPack)) character.SellItem(RequireItem(character, fromPack).Id, 0);
     }
 
     private async Task<Character> RequireCharacter()

@@ -60,7 +60,7 @@ public sealed record CombatRoundOutcomeDto(
         PlayerBroken ? Retaliations.Select(r => r.Injury).FirstOrDefault(injury => injury is not null) ?? "a grievous wound" : null,
         PlayerCurrentHp);
 
-    public static CombatRoundOutcomeDto From(CombatRoundOutcome outcome) => new(
+    public static CombatRoundOutcomeDto From(CombatRoundOutcome outcome, CombatOmenUse omenAsked) => new(
         outcome.PlayerAttack is { } attack && outcome.PlayerAttackTarget is { } target
             ? new PlayerAttackDto(target, attack.Hit, attack.Damage.Amount, attack.Critical, attack.Fumble,
                 attack.WeaponBroken, attack.TargetArmorDegraded, attack.BaseDamageRoll, attack.DamageReduction,
@@ -83,7 +83,9 @@ public sealed record CombatRoundOutcomeDto(
         outcome.EndReason.ToString(),
         outcome.PlayerCurrentHp,
         outcome.PlayerBroken,
-        outcome.PlayerOmensLeft is { } omensLeft ? $"One omen was spent this round. Omens left: {omensLeft}." : null);
+        outcome.PlayerOmensLeft is { } omensLeft ? $"One omen was spent this round. Omens left: {omensLeft}."
+            : omenAsked is CombatOmenUse.None ? null
+            : "No omen was spent this round: nothing came that it could change. The omens are as they were.");
 
     private static string? TargetAfter(string target, HitPoints? hp, bool fled) => hp switch
     {

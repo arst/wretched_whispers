@@ -134,7 +134,7 @@ public sealed class EncounterTools(
             Difficulty());
         if (outcome.EncounterEnded && await repository.Get(encounterId) is { } ended)
             Track(ended);
-        return CombatRoundOutcomeDto.From(outcome);
+        return CombatRoundOutcomeDto.From(outcome, omenUse);
     }
 
     [Description("Complete the resolution of the current encounter and return to exploration")]

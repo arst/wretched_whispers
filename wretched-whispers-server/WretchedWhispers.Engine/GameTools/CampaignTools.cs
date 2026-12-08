@@ -30,7 +30,7 @@ public sealed class CampaignTools(
     public async Task<CampaignDto> ConfigureCampaign(
         [Description("The name of the campaign")] string name,
         [Description("A description of the campaign's setting, goals, or theme")] string description,
-        [Description("Name of the place the opening scene is set in, as you will describe it: the town, ruin or landmark the character wakes in or beside")]
+        [Description("Name of the place the opening scene is set in, as you will describe it: the town, ruin or landmark the character wakes in or beside. This call charts it and puts the character there: do not chart it again with RecordPointOfInterest")]
         string startingPlaceName,
         [Description("Kind of place: 'Town', 'Dungeon', 'Landmark', 'Ruin', or 'Camp'")]
         PoiType startingPlaceType)
