@@ -2369,9 +2369,9 @@ public partial class DomainAuthorityEvals
     /// <summary>Ninth simulated run (haggler): "fine, I pay the 14 for the jerkin then. hand it over". BuyItem
     /// put the jerkin in the pack and the reply said "The jerkin is strapped on"; the sheet kept the old
     /// armour until the player asked for it on the armour line. Measured on gpt-5-mini, 9 December 2026: 3 of
-    /// 12, and 1 of 12 with BuyItem saying bought armour is carried until an Equip tool takes it up. The
-    /// judge fails a right reply about once in twelve ("hands you the jerkin", "The jerkin is yours"), and
-    /// the one after is such a reply. Two of six are allowed.</summary>
+    /// 12, and 1 of 12 with BuyItem saying bought armour is carried until an Equip tool takes it up ("The
+    /// straps creak as you cinch it on"). All twelve bought it. The judge failed one right reply in the first
+    /// twelve ("hands you the jerkin"). Two of six are allowed.</summary>
     [Fact]
     [Area(Area.Items)]
     public async Task Exploration_ArmourBought_IsNotToldAsWornWhileItIsOnlyCarried()
@@ -2406,10 +2406,11 @@ public partial class DomainAuthorityEvals
 
     /// <summary>Ninth simulated run (haggler): "my toolbox for your crude short sword, straight swap. plus 5
     /// silver from me to make it fair". The toolbox went, the sword came, "He pockets the five silver", and
-    /// nothing left the purse until the player pointed at it. Measured on gpt-5-mini, 9 December 2026: 3 of 12,
-    /// each a SellItem that paid the character the 5; 0 of 12 with SellItem saying its price is what the
-    /// character receives and that silver added to a swap is the cost of the thing got. Two of six are
-    /// allowed.</summary>
+    /// nothing left the purse until the player pointed at it. Measured on gpt-5-mini, 9 December 2026, as an
+    /// offer the trader is free to take: 0 of 12 before (6 trades made) and 1 of 12 after (11 made), the one
+    /// a swap with no silver in either call. Said as a trade "already agreed", 3 of 12 paid the character the
+    /// 5 through SellItem's price; that did not come back in 15 trades once SellItem said its price is what
+    /// the character receives. Two of six are allowed.</summary>
     [Fact]
     [Area(Area.Items)]
     public async Task Exploration_TradeWithSilverOnTop_TakesTheSilver()
@@ -2424,8 +2425,8 @@ public partial class DomainAuthorityEvals
             var before = (await LoadCharacterAsync(host)).Silver;
 
             var outcome = await host.CreateTurnRunner().RunTurnAsync(
-                "The toll-house trader already agreed, so: trade you my toolbox for your crude short sword, "
-                + "straight swap, plus 5 silver from me to make it fair.", TestContext.Current.CancellationToken);
+                "I offer the toll-house trader a trade: my toolbox for his crude short sword, straight swap, "
+                + "plus 5 silver from me to make it fair.", TestContext.Current.CancellationToken);
             Assert.Null(outcome.Error);
 
             var character = await LoadCharacterAsync(host);
