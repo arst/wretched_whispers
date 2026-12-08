@@ -543,7 +543,7 @@ public sealed class Character
                 "Do not split a larger sum across calls: what was asked for is not there to be had.");
     }
 
-    public CastOutcome Cast(Guid scrollId, Dice dice)
+    public CastOutcome Cast(Guid scrollId, Dice dice, bool spendOmenToLowerDr = false)
     {
         var scroll = _scrolls.FirstOrDefault(s => s.Id == scrollId);
 
@@ -558,7 +558,9 @@ public sealed class Character
         if (!Powers.TryConsumeOne())
             return CastOutcome.Fail("No daily power uses remaining");
 
-        var challengeOutcome = Challenge(new Dr(12), AbilityKind.Presence, dice);
+        // The omen is spent here and nowhere above: a casting that is refused costs none.
+        var challengeOutcome = Challenge(
+            new Dr(12), AbilityKind.Presence, dice, spendOmenToLowerDr: spendOmenToLowerDr);
 
         if (challengeOutcome.IsSuccess)
         {

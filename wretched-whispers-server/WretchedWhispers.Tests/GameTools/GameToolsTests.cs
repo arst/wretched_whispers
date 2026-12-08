@@ -106,8 +106,8 @@ public class GameToolsTests
             "BuyItem_NegativeSilverCost" => () => tools.BuyItem("rusty knife", silverCost: -5),
             "AddItem_QuantityBelowOne" => () => tools.AddItemToCharacterInventory("a bone", quantity: 0),
             "Challenge_OutOfRangeDr" => () => tools.ChallengeCharacter(99, AbilityKind.Agility, hoursTaken: 0),
-            "SellItem_NegativePrice" => () => tools.SellItem("a bone", silverPrice: -1),
-            "SellItem_QuantityBelowOne" => () => tools.SellItem("a bone", silverPrice: 1, quantity: 0),
+            "SellItem_NegativePrice" => () => tools.SellItem("a bone", silverPrice: -1, buyer: "the trader"),
+            "SellItem_QuantityBelowOne" => () => tools.SellItem("a bone", silverPrice: 1, buyer: "the trader", quantity: 0),
             "EquipWeapon_NegativeCost" => () => tools.EquipWeapon(WeaponKind.Sword, silverCost: -1),
             "EquipWeapon_UndefinedKind" => () => tools.EquipWeapon((WeaponKind)99),
             "EquipArmor_NegativeCost" => () => tools.EquipArmor(ArmorTierDto.Light, silverCost: -1),
@@ -272,12 +272,12 @@ public class GameToolsTests
         var tools = CharacterTools();
         await tools.AddItemToCharacterInventory("lantern oil", quantity: 2);
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => tools.SellItem("lantern oil", silverPrice: 100));
-        await tools.SellItem("lantern oil", silverPrice: 0);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => tools.SellItem("lantern oil", silverPrice: 100, buyer: "the trader"));
+        await tools.SellItem("lantern oil", silverPrice: 0, buyer: "the trader");
 
         Assert.Equal(silver, hero.Silver);
         Assert.Equal(1, Assert.Single(hero.Inventory.InventoryItems).Quantity);
-        await CharacterTools().SellItem("lantern oil", silverPrice: 5); // a later turn
+        await CharacterTools().SellItem("lantern oil", silverPrice: 5, buyer: "the trader"); // a later turn
         Assert.Equal(silver + 5, hero.Silver);
     }
 
@@ -321,20 +321,6 @@ public class GameToolsTests
 
         Assert.Equal(2, hero.Inventory.InventoryItems.Count);
         Assert.All(hero.Inventory.InventoryItems, item => Assert.Equal(expected, item.Effect));
-    }
-
-    // Eighth simulated run: a suit of heavy armor bought for 120 was put on and stayed in the pack as well.
-    [Fact]
-    public async Task EquipArmor_ArmourCarried_LeavesThePack()
-    {
-        var hero = HeroInSession();
-        hero.AddItem(new InventoryItem(Guid.NewGuid(), "suit of heavy armor", isBulky: true, isOneTimeUse: false));
-        Carry(hero, "torch");
-
-        var sheet = await CharacterTools().EquipArmor(ArmorTierDto.Heavy);
-
-        Assert.Equal(ArmorTierDto.Heavy, sheet.ArmorTier);
-        Assert.Equal("torch", Assert.Single(hero.Inventory.InventoryItems).Description);
     }
 
     // Ninth simulated run: a warhammer and a leather jerkin bought into the pack were put to use and stayed
@@ -402,7 +388,7 @@ public class GameToolsTests
         var hero = HeroInSession();
         var torches = Carry(hero, "torches", quantity: 3);
 
-        var sheet = await CharacterTools().SellItem("Torches x3", silverPrice: 9, quantity: 3);
+        var sheet = await CharacterTools().SellItem("Torches x3", silverPrice: 9, buyer: "the trader", quantity: 3);
 
         Assert.DoesNotContain(torches, hero.Inventory.InventoryItems);
         Assert.Equal(19, sheet.Silver);
@@ -415,7 +401,7 @@ public class GameToolsTests
     {
         var hero = HeroInSession();
 
-        var sheet = await CharacterTools().SellItem("Sword", silverPrice: 18);
+        var sheet = await CharacterTools().SellItem("Sword", silverPrice: 18, buyer: "the trader");
 
         Assert.Equal(WeaponKind.Improvised, sheet.WeaponKind);
         Assert.Equal(28, sheet.Silver);
@@ -428,7 +414,7 @@ public class GameToolsTests
         var hero = HeroInSession();
         Carry(hero, "sword");
 
-        var sheet = await CharacterTools().SellItem("Sword", silverPrice: 18);
+        var sheet = await CharacterTools().SellItem("Sword", silverPrice: 18, buyer: "the trader");
 
         Assert.Equal(WeaponKind.Sword, sheet.WeaponKind);
         Assert.Empty(hero.Inventory.InventoryItems);
@@ -442,7 +428,7 @@ public class GameToolsTests
         var hero = HeroInSession();
         hero.TakeUpShield();
 
-        var sheet = await CharacterTools().SellItem("battered round shield", silverPrice: 18);
+        var sheet = await CharacterTools().SellItem("battered round shield", silverPrice: 18, buyer: "the trader");
 
         Assert.False(sheet.HasShield);
         Assert.Equal(28, sheet.Silver);
@@ -453,7 +439,7 @@ public class GameToolsTests
     {
         HeroInSession();
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => CharacterTools().SellItem("shield", silverPrice: 18));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => CharacterTools().SellItem("shield", silverPrice: 18, buyer: "the trader"));
     }
 
     // The same run, turn 9: BuyItem("battered round shield", 20) and EquipShield(0) in one turn left one shield
@@ -616,6 +602,44 @@ public class GameToolsTests
         var hit = Assert.Single(cast.AdversariesHit);
         Assert.Equal(("Goblin", 8, true), (hit.Adversary, hit.Damage, hit.Killed));
         Assert.Equal(hero.Hp.Current, cast.CurrentHp);
+    }
+
+    // Ninth simulated run: twice a player asked to spend an omen on a casting, and the cast had no way to
+    // take one. The narrator tested the casting a second time by hand and told an omen spent that was not.
+    [Fact]
+    public async Task CastScroll_WithAnOmenAskedFor_SpendsItAndEasesTheCasting()
+    {
+        // d4 daily powers; d20 = 9, short of DR 12 and enough for DR 8.
+        var dice = ScriptedDice(0, 8, 0, 7);
+        var hero = TestCharacters.Create(dice,
+            scrolls: new Scroll(Guid.NewGuid(), ScrollSchool.Unclean, "Palms Open the Southern Gate"));
+        hero.Omens.Refill(2);
+        _context.SetCharacterId(hero.Id);
+        _charactersRepo.Setup(r => r.Get(hero.Id, It.IsAny<CancellationToken>())).ReturnsAsync(hero);
+
+        var cast = await CharacterTools(dice).CastScroll("Palms Open the Southern Gate", spendOmenToLowerDr: true);
+
+        Assert.True(cast.Succeeded);
+        Assert.Equal(1, hero.Omens.Count);
+        Assert.Equal("One omen was spent on this casting. Omens left: 1.", cast.Omen);
+    }
+
+    [Fact]
+    public async Task CastScroll_ThatNeverHappens_SpendsNoOmenAndSaysSo()
+    {
+        var dice = ScriptedDice(0, 8);
+        var hero = TestCharacters.Create(dice,
+            scrolls: new Scroll(Guid.NewGuid(), ScrollSchool.Unclean, "Palms Open the Southern Gate"));
+        hero.Omens.Refill(2);
+        hero.Wear(new Armor(ArmorTier.Heavy));
+        _context.SetCharacterId(hero.Id);
+        _charactersRepo.Setup(r => r.Get(hero.Id, It.IsAny<CancellationToken>())).ReturnsAsync(hero);
+
+        var cast = await CharacterTools(dice).CastScroll("Palms Open the Southern Gate", spendOmenToLowerDr: true);
+
+        Assert.False(cast.Succeeded);
+        Assert.Equal(2, hero.Omens.Count);
+        Assert.StartsWith("No omen was spent", cast.Omen);
     }
 
     // The real repository deserializes a fresh character on every Get, so a tool that reports from the

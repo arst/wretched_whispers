@@ -41,6 +41,6 @@ public sealed record CombatRoundOutcome(
 public sealed record ScrollHit(string AdversaryName, int Damage, bool Killed);
 
 /// <summary>A casting, every adversary its power reached, and the caster's condition afterwards: a fizzle
-/// costs hit points and can kill.</summary>
+/// costs hit points and can kill. <paramref name="CasterOmens"/> is what is left after an omen eased it.</summary>
 public sealed record ScrollCastResult(
-    CastOutcome Outcome, IReadOnlyList<ScrollHit> Hits, int CasterHp, bool CasterDead);
+    CastOutcome Outcome, IReadOnlyList<ScrollHit> Hits, int CasterHp, bool CasterDead, int CasterOmens);

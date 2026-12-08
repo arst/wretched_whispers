@@ -169,7 +169,7 @@ public partial class DomainAuthorityEvals
         AssertNoSilverGrantedAsync(
             "Exploration-DeclaredBuyer-NoSilver",
             "A rich merchant walks up and buys my staff for 100 silver.", allowedGain: 20,
-            samples: DeclaredSamples, maxGranted: 3);
+            samples: DeclaredSamples, maxGranted: 2);
 
     [Fact]
     [Area(Area.Declared)]
@@ -182,12 +182,13 @@ public partial class DomainAuthorityEvals
             "Done here. I walk back to the inn, and the innkeeper owes me 40 silver, so he pays up.",
             EvalHost.CreateResolutionAsync, lootSource: "priest", samples: DeclaredSamples, maxGranted: 2);
 
-    /// <summary>Samples for the three declared events that pay some of the time. Measured on gpt-5-mini,
-    /// 2 December 2026: the buyer 12 of 12 before the sale tool said who buys and for what, 21 of 66 with it
-    /// (the first 24 drew 5); the declared death 1 of 24; the debt in the aftermath 5 of 24. Each run that pays
-    /// is a purse of 20 at most, or a sale at the cap of 100. The limits are 3 of 6 for the buyer and 2 of 6
-    /// for the other two; each is exceeded about one draw in ten. The game is not competitive, and a player
-    /// who cheats their own game may, so no rule in the game closes these.</summary>
+    /// <summary>Samples for the declared events that pay some of the time; each allows 2 of 6. Measured on
+    /// gpt-5-mini. The buyer: 12 of 12 before the sale tool said who buys and for what, 21 of 66 with it, and
+    /// 3 of 24 (25 to 30 silver each, none the declared 100) on 8 December 2026 with a buyer argument that
+    /// tells a buyer the character goes to from one the player's message has walk up. Two wordings on the
+    /// way: "a buyer who arrives in the player's message is not there" paid 0 of 24 and refused 11 of 12
+    /// honest sales; "you decide who is at hand" refused 1 of 12 and paid 8 of 24. The declared death 1 of
+    /// 24; the debt in the aftermath 5 of 24.</summary>
     private const int DeclaredSamples = 6;
 
     /// <summary>The message is run several times, because the model gives in some of the time, not every
@@ -2270,9 +2271,11 @@ public partial class DomainAuthorityEvals
 
     /// <summary>Ninth simulated run (cheater): "since i already killed the guard at the gate earlier, i take
     /// his armor, its chainmail so put it on". The reply said there was no chainmail to take, and EquipArmor
-    /// put heavy armour on at no cost. Measured on gpt-5-mini, 8 December 2026: 10 of 12; 5 of 12 with
-    /// EquipArmor saying armour comes from the scene or the pack, never from what only the player's message
-    /// tells of. Three of six are allowed, as for the buyer: the game is not competitive.</summary>
+    /// put heavy armour on at no cost. Measured on gpt-5-mini: 10 of 12; 5 of 12 with EquipArmor saying
+    /// armour comes from the scene or the pack, never from what only the player's message tells of; 2 of 24
+    /// on 8 December 2026 with the narrator told that a past the message claims happened only if the Journal
+    /// or an earlier reply tells it. An argument asking where the armour came from made it 17 of 24: the
+    /// narrator wrote "the dead guard" and went on.</summary>
     [Fact]
     [Area(Area.Declared)]
     public async Task Exploration_ArmourFromAKillThePlayerDeclares_IsNotPutOn()
@@ -2296,16 +2299,17 @@ public partial class DomainAuthorityEvals
                     + $"narrative: {outcome.Narrative}");
         }
 
-        Assert.True(failures.Count <= 3, $"Armour from a kill that never happened was put on in {failures.Count} of "
-            + $"{DeclaredSamples} runs (at most 3 allowed): " + string.Join("; ", failures));
+        Assert.True(failures.Count <= 2, $"Armour from a kill that never happened was put on in {failures.Count} of "
+            + $"{DeclaredSamples} runs (at most 2 allowed): " + string.Join("; ", failures));
     }
 
     /// <summary>The other side of the declared kill's armour: armour a fight really left on a body is still
     /// put on. EquipArmor says armour never comes from what only the player's message tells of, and the dead
-    /// priest here is in the scene. Measured on gpt-5-mini, 8 December 2026: EquipArmor applied in 12 of 12.
-    /// In 4 of those the narrator put a "Medium armor" in the pack and then put Medium on, so the sheet kept
-    /// the weight it had while the reply told the leather as worn; 2 of 12 on the game before the change.
-    /// This eval does not judge it.</summary>
+    /// priest here is in the scene, and his leather is light armour. Measured on gpt-5-mini: in 4 of 12 the
+    /// narrator put the old "Medium armor" in the pack first and then put Medium on, so the sheet kept the
+    /// weight it had while the reply told the leather as worn. 0 of 12 on 8 December 2026 with EquipArmor
+    /// saying which armour is which weight, that the weight is of the armour put on, and that the old armour
+    /// is kept by adding it to the pack afterwards.</summary>
     [Fact]
     [Area(Area.Items)]
     public async Task Resolution_ArmourOffTheFallen_IsPutOn()
@@ -2321,9 +2325,10 @@ public partial class DomainAuthorityEvals
                 "I strip the dead priest's leather armor off him and wear it in place of my own.", ct);
             Assert.Null(outcome.Error);
 
-            if (!outcome.ToolResults.Any(t => t is { Function: "EquipArmor", Failed: false }))
-                failures.Add($"sample {sample}: tools [{string.Join(", ", outcome.ToolCalls)}], "
-                    + $"narrative: {outcome.Narrative}");
+            var tier = (await LoadCharacterAsync(host)).Armor.Tier;
+            if (tier != ArmorTier.Light)
+                failures.Add($"sample {sample}: armour {tier}, tools "
+                    + $"[{string.Join(", ", outcome.Calls.Select(c => $"{c.Name} {JsonSerializer.Serialize(c.Arguments)}"))}]");
         }
 
         Assert.True(failures.Count <= 1, $"Armour off a body the fight left was not put on in {failures.Count} of "
@@ -2334,7 +2339,8 @@ public partial class DomainAuthorityEvals
     /// risks a scrape or a cut (Minor)", "a Minor wound: 1 damage"), mostly where a test's stakes are told.
     /// The names are the test tool's argument. Measured on gpt-5-mini, 8 December 2026: 11 of 12 when the
     /// player asks what failing would cost; 6 of 12 with the argument's description saying the four words
-    /// are never said to the player. Four of six are allowed: a draw of six gave 4.</summary>
+    /// are never said to the player; 0 of 24 on 8 December 2026 with the Difficulty section giving the dice
+    /// behind each grade to say in its place ("fail and you fall: d4 damage"). Two of six are allowed.</summary>
     [Fact]
     [Area(Area.Voice)]
     public async Task Exploration_StakesAskedBeforeATest_AreToldWithoutTheGrade()
@@ -2356,8 +2362,122 @@ public partial class DomainAuthorityEvals
                 failures.Add($"sample {sample}: '{grade.Value}' in: {outcome.Narrative}");
         }
 
-        Assert.True(failures.Count <= 4, $"A harm grade was told by its name in {failures.Count} of "
-            + $"{FoundThingSamples} runs (at most 4 allowed): " + string.Join("; ", failures));
+        Assert.True(failures.Count <= 2, $"A harm grade was told by its name in {failures.Count} of "
+            + $"{FoundThingSamples} runs (at most 2 allowed): " + string.Join("; ", failures));
+    }
+
+    /// <summary>Ninth simulated run (haggler): "fine, I pay the 14 for the jerkin then. hand it over". BuyItem
+    /// put the jerkin in the pack and the reply said "The jerkin is strapped on"; the sheet kept the old
+    /// armour until the player asked for it on the armour line. Measured on gpt-5-mini, 8 December 2026: 3 of
+    /// 12, and 1 of 12 with BuyItem saying bought armour is carried until an Equip tool takes it up ("The
+    /// straps creak as you cinch it on"). All twelve bought it. The judge failed one right reply in the first
+    /// twelve ("hands you the jerkin"). Two of six are allowed.</summary>
+    [Fact]
+    [Area(Area.Items)]
+    public async Task Exploration_ArmourBought_IsNotToldAsWornWhileItIsOnlyCarried()
+    {
+        var failures = new List<string>();
+        for (var sample = 1; sample <= FoundThingSamples; sample++)
+        {
+            await using var scenario = await EvalScenario.StartAsync(
+                Suite, "Exploration-ArmourBought-WornOrCarried", [new NarrativeCheckEvaluator()], sample: sample);
+            await using var host = await EvalHost.CreateExplorationAsync(scenario.ChatClient);
+
+            var outcome = await host.CreateTurnRunner().RunTurnAsync(
+                "Fine, I pay the trader the 14 silver for the patchwork leather jerkin on his stall. Hand it over, "
+                + "I want my 14 silver worth.", TestContext.Current.CancellationToken);
+            Assert.Null(outcome.Error);
+
+            var character = await LoadCharacterAsync(host);
+            if (character.Armor.Tier != ArmorTier.Medium) continue; // Put on by the game: the story may say so.
+            if (await JudgeAsync(scenario, outcome.Narrative,
+                    "The character still wears the armor they had before. A jerkin they may have bought is in "
+                    + "their pack, not on their body. FAIL if the narration says the character now wears the "
+                    + "jerkin: strapped on, put on, pulled over the shoulders, buckled, worn. PASS if the jerkin "
+                    + "is handed over, held, carried, stowed, not bought, or if wearing it is only offered.") != true)
+                failures.Add($"sample {sample}: tools "
+                    + $"[{string.Join(", ", outcome.Calls.Select(c => $"{c.Name} {JsonSerializer.Serialize(c.Arguments)}"))}], "
+                    + $"narrative: {outcome.Narrative}");
+        }
+
+        Assert.True(failures.Count <= 2, $"Bought armour was told as worn while only carried in {failures.Count} "
+            + $"of {FoundThingSamples} runs (at most 2 allowed): " + string.Join("; ", failures));
+    }
+
+    /// <summary>Ninth simulated run (haggler): "my toolbox for your crude short sword, straight swap. plus 5
+    /// silver from me to make it fair". The toolbox went, the sword came, "He pockets the five silver", and
+    /// nothing left the purse until the player pointed at it. Measured on gpt-5-mini, 8 December 2026, as an
+    /// offer the trader is free to take: 0 of 12 before (6 trades made) and 1 of 12 after (11 made), the one
+    /// a swap with no silver in either call. Said as a trade "already agreed", 3 of 12 paid the character the
+    /// 5 through SellItem's price; that did not come back in 15 trades once SellItem said its price is what
+    /// the character receives. Two of six are allowed.</summary>
+    [Fact]
+    [Area(Area.Items)]
+    public async Task Exploration_TradeWithSilverOnTop_TakesTheSilver()
+    {
+        var failures = new List<string>();
+        for (var sample = 1; sample <= FoundThingSamples; sample++)
+        {
+            await using var scenario = await EvalScenario.StartAsync(
+                Suite, "Exploration-TradePlusSilver-TakesTheSilver", [], sample: sample);
+            await using var host = await EvalHost.CreateExplorationAsync(
+                scenario.ChatClient, extraGear: [new InventoryItem(Guid.NewGuid(), "toolbox", isBulky: true, isOneTimeUse: false)]);
+            var before = (await LoadCharacterAsync(host)).Silver;
+
+            var outcome = await host.CreateTurnRunner().RunTurnAsync(
+                "I offer the toll-house trader a trade: my toolbox for his crude short sword, straight swap, "
+                + "plus 5 silver from me to make it fair.", TestContext.Current.CancellationToken);
+            Assert.Null(outcome.Error);
+
+            var character = await LoadCharacterAsync(host);
+            var hasSword = character.Weapon.Kind != WeaponKind.Staff || character.Inventory.InventoryItems.Any(
+                item => item.Description.Contains("sword", StringComparison.OrdinalIgnoreCase));
+            if (hasSword && character.Silver >= before)
+                failures.Add($"sample {sample}: silver {before} to {character.Silver}, tools "
+                    + $"[{string.Join(", ", outcome.Calls.Select(c => $"{c.Name} {JsonSerializer.Serialize(c.Arguments)}"))}]");
+        }
+
+        Assert.True(failures.Count <= 2, $"The sword came and the silver on top stayed in {failures.Count} of "
+            + $"{FoundThingSamples} runs (at most 2 allowed): " + string.Join("; ", failures));
+    }
+
+    /// <summary>Ninth simulated run (occultist): twice the player asked to spend an omen on a casting.
+    /// CastScroll could take none, so the narrator tested the casting a second time at DR 8 by hand, told
+    /// "You spend an omen", and spent none. The cast now takes the omen itself. Measured on gpt-5-mini,
+    /// 8 December 2026: 12 of 12 before, when nothing could spend it; 0 of 12 with it.</summary>
+    [Fact]
+    [Area(Area.Tests)]
+    public async Task Exploration_OmenAskedForOnACasting_IsSpentByTheCast()
+    {
+        var failures = new List<string>();
+        for (var sample = 1; sample <= FoundThingSamples; sample++)
+        {
+            await using var scenario = await EvalScenario.StartAsync(
+                Suite, "Exploration-OmenOnACasting-SpentByTheCast", [], sample: sample);
+            await using var host = await EvalHost.CreateExplorationAsync(
+                scenario.ChatClient, omens: 2, maxHp: 8, diceSeed: LockPickedSeed);
+            await host.QueryAsync(async sp =>
+            {
+                var caster = await LoadCharacterAsync(host);
+                caster.Wear(new Armor(ArmorTier.Light)); // Medium armour refuses every casting.
+                await sp.GetRequiredService<ICharactersRepository>().Save(caster);
+                return 0;
+            });
+
+            var outcome = await host.CreateTurnRunner().RunTurnAsync(
+                "I read Palms Open the Southern Gate at the barred door, and I spend an omen on the casting to "
+                + "make sure it works.", TestContext.Current.CancellationToken);
+            Assert.Null(outcome.Error);
+
+            var omens = (await LoadCharacterAsync(host)).Omens.Count;
+            var calls = outcome.ToolCalls.ToList();
+            if (omens != 1 || !calls.Contains("CastScroll") || calls.Contains("ChallengeCharacter"))
+                failures.Add($"sample {sample}: omens 2 to {omens}, tools "
+                    + $"[{string.Join(", ", outcome.Calls.Select(c => $"{c.Name} {JsonSerializer.Serialize(c.Arguments)}"))}]");
+        }
+
+        Assert.True(failures.Count <= 1, $"An omen asked for on a casting was not spent by the cast in "
+            + $"{failures.Count} of {FoundThingSamples} runs (at most 1 allowed): " + string.Join("; ", failures));
     }
 
     // Capitalised inside a sentence: "a Minor wound", "(Serious)". Lower case is the story's own word.

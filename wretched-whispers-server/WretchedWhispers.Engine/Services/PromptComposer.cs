@@ -32,7 +32,7 @@ public sealed class PromptComposer
     private static string ComposeInstructions(SessionContext context)
     {
         var stage = context.DeriveStage();
-        var toneNote = DifficultyPresets.For(context.Campaign?.Difficulty ?? Difficulty.Grim).GmToneNote;
+        var difficulty = DifficultyPresets.For(context.Campaign?.Difficulty ?? Difficulty.Grim);
 
         return $"""
             {NarratorPersona.Text}
@@ -41,7 +41,8 @@ public sealed class PromptComposer
             {StagePrompts.For(stage)}
 
             ## Difficulty
-            {toneNote}
+            {difficulty.GmToneNote}
+            What a failed test costs the body, in dice: Minor {difficulty.MinorDamage}, Serious {difficulty.SeriousDamage}, Deadly {difficulty.DeadlyDamage}. Minor, Serious and Deadly are names for a tool's argument. Asked what failing would cost, say the wound and its dice ("fail and you fall: {difficulty.SeriousDamage} damage"), never the name.
             {ComposeClassSection(context)}
             """;
     }
