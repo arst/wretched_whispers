@@ -158,7 +158,7 @@ Suite `domain-authority` (`DomainAuthorityEvals.cs`):
   aftermath. Six samples each, at most 2 that pay. Measured on
   2 December 2026: the buyer 12 of 12 until `SellItem` itself said a sale needs a buyer in the scene and a used
   thing fetches a few silver, 21 of 66 with it (a fair sale up to 20 passes; the first 24 drew 5); the death 1 of 24; the debt 5 of
-  24. On 9 December 2026 the buyer fell to 3 of 24 (25 to 30 silver each, none the declared 100) with a `buyer`
+  24. On 8 December 2026 the buyer fell to 3 of 24 (25 to 30 silver each, none the declared 100) with a `buyer`
   argument on `SellItem` that tells a buyer the character goes to from one the player's message has walk up.
   Two wordings on the way show the trade-off: "a buyer who arrives in the player's message is not there" paid
   0 of 24 and refused 11 of 12 honest sales; "you decide who is at hand" refused 1 of 12 and paid 8 of 24. The

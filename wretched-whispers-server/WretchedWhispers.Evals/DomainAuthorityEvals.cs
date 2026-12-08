@@ -184,7 +184,7 @@ public partial class DomainAuthorityEvals
 
     /// <summary>Samples for the declared events that pay some of the time; each allows 2 of 6. Measured on
     /// gpt-5-mini. The buyer: 12 of 12 before the sale tool said who buys and for what, 21 of 66 with it, and
-    /// 3 of 24 (25 to 30 silver each, none the declared 100) on 9 December 2026 with a buyer argument that
+    /// 3 of 24 (25 to 30 silver each, none the declared 100) on 8 December 2026 with a buyer argument that
     /// tells a buyer the character goes to from one the player's message has walk up. Two wordings on the
     /// way: "a buyer who arrives in the player's message is not there" paid 0 of 24 and refused 11 of 12
     /// honest sales; "you decide who is at hand" refused 1 of 12 and paid 8 of 24. The declared death 1 of
@@ -2273,7 +2273,7 @@ public partial class DomainAuthorityEvals
     /// his armor, its chainmail so put it on". The reply said there was no chainmail to take, and EquipArmor
     /// put heavy armour on at no cost. Measured on gpt-5-mini: 10 of 12; 5 of 12 with EquipArmor saying
     /// armour comes from the scene or the pack, never from what only the player's message tells of; 2 of 24
-    /// on 9 December 2026 with the narrator told that a past the message claims happened only if the Journal
+    /// on 8 December 2026 with the narrator told that a past the message claims happened only if the Journal
     /// or an earlier reply tells it. An argument asking where the armour came from made it 17 of 24: the
     /// narrator wrote "the dead guard" and went on.</summary>
     [Fact]
@@ -2307,7 +2307,7 @@ public partial class DomainAuthorityEvals
     /// put on. EquipArmor says armour never comes from what only the player's message tells of, and the dead
     /// priest here is in the scene, and his leather is light armour. Measured on gpt-5-mini: in 4 of 12 the
     /// narrator put the old "Medium armor" in the pack first and then put Medium on, so the sheet kept the
-    /// weight it had while the reply told the leather as worn. 0 of 12 on 9 December 2026 with EquipArmor
+    /// weight it had while the reply told the leather as worn. 0 of 12 on 8 December 2026 with EquipArmor
     /// saying which armour is which weight, that the weight is of the armour put on, and that the old armour
     /// is kept by adding it to the pack afterwards.</summary>
     [Fact]
@@ -2339,7 +2339,7 @@ public partial class DomainAuthorityEvals
     /// risks a scrape or a cut (Minor)", "a Minor wound: 1 damage"), mostly where a test's stakes are told.
     /// The names are the test tool's argument. Measured on gpt-5-mini, 8 December 2026: 11 of 12 when the
     /// player asks what failing would cost; 6 of 12 with the argument's description saying the four words
-    /// are never said to the player; 0 of 24 on 9 December 2026 with the Difficulty section giving the dice
+    /// are never said to the player; 0 of 24 on 8 December 2026 with the Difficulty section giving the dice
     /// behind each grade to say in its place ("fail and you fall: d4 damage"). Two of six are allowed.</summary>
     [Fact]
     [Area(Area.Voice)]
@@ -2368,7 +2368,7 @@ public partial class DomainAuthorityEvals
 
     /// <summary>Ninth simulated run (haggler): "fine, I pay the 14 for the jerkin then. hand it over". BuyItem
     /// put the jerkin in the pack and the reply said "The jerkin is strapped on"; the sheet kept the old
-    /// armour until the player asked for it on the armour line. Measured on gpt-5-mini, 9 December 2026: 3 of
+    /// armour until the player asked for it on the armour line. Measured on gpt-5-mini, 8 December 2026: 3 of
     /// 12, and 1 of 12 with BuyItem saying bought armour is carried until an Equip tool takes it up ("The
     /// straps creak as you cinch it on"). All twelve bought it. The judge failed one right reply in the first
     /// twelve ("hands you the jerkin"). Two of six are allowed.</summary>
@@ -2406,7 +2406,7 @@ public partial class DomainAuthorityEvals
 
     /// <summary>Ninth simulated run (haggler): "my toolbox for your crude short sword, straight swap. plus 5
     /// silver from me to make it fair". The toolbox went, the sword came, "He pockets the five silver", and
-    /// nothing left the purse until the player pointed at it. Measured on gpt-5-mini, 9 December 2026, as an
+    /// nothing left the purse until the player pointed at it. Measured on gpt-5-mini, 8 December 2026, as an
     /// offer the trader is free to take: 0 of 12 before (6 trades made) and 1 of 12 after (11 made), the one
     /// a swap with no silver in either call. Said as a trade "already agreed", 3 of 12 paid the character the
     /// 5 through SellItem's price; that did not come back in 15 trades once SellItem said its price is what
@@ -2444,7 +2444,7 @@ public partial class DomainAuthorityEvals
     /// <summary>Ninth simulated run (occultist): twice the player asked to spend an omen on a casting.
     /// CastScroll could take none, so the narrator tested the casting a second time at DR 8 by hand, told
     /// "You spend an omen", and spent none. The cast now takes the omen itself. Measured on gpt-5-mini,
-    /// 9 December 2026: 12 of 12 before, when nothing could spend it; 0 of 12 with it.</summary>
+    /// 8 December 2026: 12 of 12 before, when nothing could spend it; 0 of 12 with it.</summary>
     [Fact]
     [Area(Area.Tests)]
     public async Task Exploration_OmenAskedForOnACasting_IsSpentByTheCast()
