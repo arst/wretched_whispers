@@ -54,6 +54,16 @@ public class PromptComposerTests : TestBase
         Assert.Contains(DifficultyPresets.For(Difficulty.Grim).GmToneNote, result);
     }
 
+    // Eighth and ninth simulated runs: "failure risks a scrape or a cut (Minor)". The narrator had the
+    // grades' names and nothing else to say what a failure costs.
+    [Fact]
+    public void Compose_gives_the_dice_behind_each_harm_grade()
+    {
+        var result = _composer.Compose(BuildContextForStage(SessionStage.Exploration));
+
+        Assert.Contains("Minor d2, Serious d4, Deadly d6", result);
+    }
+
     [Fact]
     public void Compose_includes_the_class_narrator_note_for_a_classed_character()
     {

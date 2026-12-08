@@ -183,22 +183,23 @@ public class EncounterService(
     /// fight in progress. Outside a started fight a harmful power hits nothing the game tracks. The fight
     /// is not ended here even if nobody is left standing: the round that follows the cast does that.</summary>
     public async Task<ScrollCastResult> CastScroll(
-        Guid characterId, Guid scrollId, Guid? encounterId, CancellationToken ct = default)
+        Guid characterId, Guid scrollId, Guid? encounterId, bool spendOmenToLowerDr = false,
+        CancellationToken ct = default)
     {
         var character = await charactersRepository.Get(characterId, ct)
             ?? throw new InvalidOperationException("Character not found");
 
-        var outcome = character.Cast(scrollId, dice);
+        var outcome = character.Cast(scrollId, dice, spendOmenToLowerDr);
         await charactersRepository.Save(character, ct);
 
         var hits = new List<ScrollHit>();
         if (outcome.Power is not { Kind: ScrollEffectKind.DamageEach or ScrollEffectKind.DamageSplit } power
             || encounterId is null)
-            return new ScrollCastResult(outcome, hits, character.Hp.Current, character.IsDead);
+            return new ScrollCastResult(outcome, hits, character.Hp.Current, character.IsDead, character.Omens.Count);
 
         var encounter = await encountersRepository.Get(encounterId.Value, ct);
         if (encounter is not { IsStarted: true, IsEnded: false })
-            return new ScrollCastResult(outcome, hits, character.Hp.Current, character.IsDead);
+            return new ScrollCastResult(outcome, hits, character.Hp.Current, character.IsDead, character.Omens.Count);
 
         // ponytail: targets are taken in order and no morale is rolled for the survivors; let the
         // player choose targets and check morale here if scroll kills start deciding fights.
@@ -217,7 +218,7 @@ public class EncounterService(
         }
 
         await encountersRepository.Save(encounter, ct);
-        return new ScrollCastResult(outcome, hits, character.Hp.Current, character.IsDead);
+        return new ScrollCastResult(outcome, hits, character.Hp.Current, character.IsDead, character.Omens.Count);
 
         static ScrollHit Hit(Adversary adversary, int damage)
         {

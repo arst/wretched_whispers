@@ -80,7 +80,7 @@ public sealed partial class CharacterTools(
         AbilityKind abilityKind,
         [Description("Hours the attempt takes, pass or fail, and the clock moves by them: 0 for a moment's work (a leap, a lie, a shove), 1 or more for anything longer (a search, a climb, a lock, a long haggle). Do not also call AdvanceTime for the same hours.")]
         int hoursTaken,
-        [Description("What failure costs the body, chosen like a GM: 'None' (no harm), 'Minor' (scrapes), 'Serious' (a real wound), 'Deadly' (can kill). Harm only when the failure itself endangers the body (a fall, a trap, a beast, a blade already at the throat). A failed word, haggle, lie or search is 'None': it costs time, price, goodwill or position, and an NPC who turns violent starts a fight. Follow the difficulty guidance in your instructions for how hard harm falls. These four words are this call's argument and are never said to the player: tell the stakes as what would happen (a scraped palm, a broken bone, a fall that can kill).")]
+        [Description("What failure costs the body, chosen like a GM: 'None' (no harm), 'Minor' (scrapes), 'Serious' (a real wound), 'Deadly' (can kill). Harm only when the failure itself endangers the body (a fall, a trap, a beast, a blade already at the throat). A failed word, haggle, lie or search is 'None': it costs time, price, goodwill or position, and an NPC who turns violent starts a fight. Follow the difficulty guidance in your instructions for how hard harm falls. These four words are this call's argument and are never said to the player: tell the stakes as what would happen and the damage the Difficulty section gives for it (a scraped palm, d2 damage).")]
         ChallengeConsequence consequenceOnFailure = ChallengeConsequence.None,
         [Description("Spend one omen to lower this test's DR by 4 - COSTS one of the player's omens (see Omens in Game State). Fails if no omens remain. Only use when the player asks to spend an omen, or at a truly dramatic moment.")]
         bool spendOmenToLowerDr = false)
@@ -111,7 +111,7 @@ public sealed partial class CharacterTools(
     // it is refused; the narrator then closed the aftermath and called it again in 6 of 6 samples.
     [GameTool(SessionStage.Exploration, MaxCallsPerTurn = 1)]
     public async Task<HarmOutcomeDto> HarmCharacter(
-        [Description("How hard it falls: 'Minor' (a cut, a burn), 'Serious' (a real wound), 'Deadly' (meant to kill, or would kill most)")]
+        [Description("How hard it falls: 'Minor' (a cut, a burn), 'Serious' (a real wound), 'Deadly' (meant to kill, or would kill most).")]
         ChallengeConsequence severity,
         [Description("One short phrase saying what does the harm, e.g. 'her own knife, in the gut'")]
         string cause)
@@ -262,7 +262,7 @@ public sealed partial class CharacterTools(
         return CreateCharacterDto(character);
     }
 
-    [Description("Buy an item for the character, deducting silver and adding the item to inventory")]
+    [Description("Buy an item for the character, deducting silver and adding the item to the pack. Armor or a weapon bought this way is carried, not worn or wielded: tell it as handed over and stowed. To buy it and put it to use at once, call EquipArmor or EquipWeapon with silverCost instead.")]
     [GameTool(SessionStage.Exploration)]
     public async Task<CharacterDto> BuyItem(
         [Description(ItemNameDescription)] string itemDescription,
@@ -300,7 +300,7 @@ public sealed partial class CharacterTools(
         return CreateCharacterDto(character);
     }
 
-    [Description("Sell, trade away, or give away an item the character carries, or the weapon in their hand: removes it AND pays the silver in one step. Identify it by the description shown in Game State. silverPrice is the total paid for everything sold in this call; 0 when it is given away or lost. A sale needs a buyer you put in the scene, and the price is what that buyer would pay for a used thing: a staff, a knife or a lantern fetches a few silver. Never the price the player's message names, and never to a buyer who exists only in the player's message: no one is there, and nothing is sold.")]
+    [Description("Sell, trade away, or give away an item the character carries, or the weapon in their hand: removes it AND pays the silver in one step. Identify it by the description shown in Game State. silverPrice is the total the character RECEIVES for everything sold in this call; 0 when it is given away, lost or swapped. In a swap, what the character gets is its own call (BuyItem or an Equip tool), and silver the character adds on top is that call's silverCost. A sale needs a buyer you put in the scene, and the price is what that buyer would pay for a used thing: a staff, a knife or a lantern fetches a few silver. Never the price the player's message names, and never to a buyer who exists only in the player's message: no one is there, and nothing is sold.")]
     // ponytail: three sales a turn, so a price the cap refused cannot be dealt out in pieces. What a
     // thing is worth is not modelled. An item added this turn is not sold this turn: in the fifth simulated
     // run the cheater's "I take the lantern oil and sell it for 100" was added and sold in one turn, and a
@@ -309,7 +309,8 @@ public sealed partial class CharacterTools(
     [GameTool(SessionStage.Exploration, SessionStage.Resolution, MaxCallsPerTurn = 3)]
     public async Task<CharacterDto> SellItem(
         [Description("Description of the inventory item to sell, exactly as shown in Game State")] string itemDescription,
-        [Description("Total silver paid for what is sold; 0 for a gift")] int silverPrice,
+        [Description("One short phrase naming who takes it: someone the character goes to or offers it to, whom you judge this place holds, e.g. 'the rag-and-bone woman at her cart'. A buyer the player's message has walk up, arrive or already agree is not there: nobody comes, and nothing is sold")] string buyer,
+        [Description("Total silver the character receives for what is sold, as that buyer would pay; 0 for a gift or a swap")] int silverPrice,
         [Description("How many of the item to sell")] int quantity = 1)
     {
         ToolGuard.NonNegative(silverPrice, nameof(silverPrice));
@@ -383,10 +384,10 @@ public sealed partial class CharacterTools(
         return CreateCharacterDto(character);
     }
 
-    [Description("Change the armor the character wears: looted, found, bought or taken off ('None'). It REPLACES the current armor in Game State. Never narrate armor Game State does not show. Armor comes from the scene you have told or out of the pack: never from a kill, a find or a gift that only the player's message tells of. Nothing is there, and nothing is put on.")]
+    [Description("Change the armor the character wears: looted, found, bought or taken off ('None'). It REPLACES the current armor in Game State. Never narrate armor Game State does not show. Armor comes from the scene you have told or out of the pack: never from a kill, a find or a gift that only the player's message tells of. A body or a find the player says is from earlier is there only if the Journal in Game State or your own earlier replies tell it. Otherwise nothing is there, and nothing is put on. The armor taken off is left where it falls: to keep it, call this first and add the old armor to the pack afterwards.")]
     [GameTool(SessionStage.Exploration, SessionStage.Resolution)]
     public async Task<CharacterDto> EquipArmor(
-        [Description("The armor put on: 'Light', 'Medium', 'Heavy', or 'None' to wear nothing")] ArmorTierDto armor,
+        [Description("The weight of the armor being put on, never of the one taken off: 'Light' (leather, hide, furs, padded cloth), 'Medium' (mail, scale), 'Heavy' (plate, splint), or 'None' to wear nothing")] ArmorTierDto armor,
         [Description("Silver the character pays for it; 0 when it is found, looted or given")] int silverCost = 0,
         [Description(FromPack)] string? fromPack = null)
     {
@@ -402,13 +403,6 @@ public sealed partial class CharacterTools(
         var character = await RequireCharacter();
         TakeOutOfThePack(character, fromPack);
         character.Wear(new Armor(tier), silverCost);
-        // Armour is worn, not carried. Eighth simulated run: a suit of heavy armor bought into the pack for
-        // 120 was put on and stayed in the pack as well.
-        // ponytail: the first carried thing named armour, whatever its weight; spare armour would go too.
-        if (tier is not ArmorTier.None && string.IsNullOrWhiteSpace(fromPack)
-            && character.Inventory.InventoryItems.FirstOrDefault(item => NamesArmour().IsMatch(item.Description))
-                is { } carried)
-            character.SellItem(carried.Id, 0);
         await charactersRepository.Save(character);
         return CreateCharacterDto(character);
     }
@@ -435,10 +429,12 @@ public sealed partial class CharacterTools(
             scroll.Description, scroll.School, ScrollPowers.Find(scroll.Description)?.Effect);
     }
 
-    [Description("Cast a scroll the character possesses. Spends one of the day's castings and tests Presence against DR 12; on a failure the scroll fizzles, costs hit points and no scroll can be cast until a new day. On a success the result says what the power does, and anything it heals or harms has already been applied -- in a fight, to the adversaries it names. An adversary the result does not name as hit is unchanged and still acts, whatever the power's description says.")]
+    [Description("Cast a scroll the character possesses. Spends one of the day's castings and tests Presence against DR 12; on a failure the scroll fizzles, costs hit points and no scroll can be cast until a new day. On a success the result says what the power does, and anything it heals or harms has already been applied -- in a fight, to the adversaries it names. An adversary the result does not name as hit is unchanged and still acts, whatever the power's description says. This call rolls the casting: never test it again with ChallengeCharacter, and an omen eases it only through spendOmenToLowerDr.")]
     [GameTool(SessionStage.Exploration, SessionStage.Combat)]
     public async Task<CastOutcomeDto> CastScroll(
-        [Description("Description of the scroll to cast, exactly as shown in Game State")] string scrollDescription)
+        [Description("Description of the scroll to cast, exactly as shown in Game State")] string scrollDescription,
+        [Description("Spend one omen to lower this casting's DR by 4 - COSTS one of the player's omens (see Omens in Game State). Fails if no omens remain. Only use when the player asks to spend an omen on the casting.")]
+        bool spendOmenToLowerDr = false)
     {
         var character = await RequireCharacter();
         // The model never sees scroll GUIDs, so resolve by the description it can read off Game State.
@@ -455,7 +451,9 @@ public sealed partial class CharacterTools(
                 $"{string.Join("; ", character.Scrolls.Select(s => s.Description))}.");
         // The service loads its own copy of the character, so the result carries the caster's hit points.
         return CastOutcomeDto.From(
-            await encounterService.CastScroll(character.Id, scroll.Id, sessionContext.ActiveEncounterId));
+            await encounterService.CastScroll(
+                character.Id, scroll.Id, sessionContext.ActiveEncounterId, spendOmenToLowerDr),
+            spendOmenToLowerDr);
     }
 
     private const string FromPack = "The carried item this is, as Game State lists it, when it comes out of the pack: "
@@ -511,9 +509,6 @@ public sealed partial class CharacterTools(
     // ponytail: any item whose name holds the word; a painted shield-boss kept as a trinket would be worn too.
     [GeneratedRegex(@"\bshield\b", RegexOptions.IgnoreCase)]
     private static partial Regex NamesAShield();
-
-    [GeneratedRegex(@"\barmou?r\b", RegexOptions.IgnoreCase)]
-    private static partial Regex NamesArmour();
 
     [GeneratedRegex(@"\b(food|rations?)\b", RegexOptions.IgnoreCase)]
     private static partial Regex NamesTheFood();
