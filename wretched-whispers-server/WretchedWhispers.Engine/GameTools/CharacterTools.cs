@@ -80,7 +80,7 @@ public sealed partial class CharacterTools(
         AbilityKind abilityKind,
         [Description("Hours the attempt takes, pass or fail, and the clock moves by them: 0 for a moment's work (a leap, a lie, a shove), 1 or more for anything longer (a search, a climb, a lock, a long haggle). Do not also call AdvanceTime for the same hours.")]
         int hoursTaken,
-        [Description("What failure costs the body, chosen like a GM: 'None' (no harm), 'Minor' (scrapes), 'Serious' (a real wound), 'Deadly' (can kill). Harm only when the failure itself endangers the body (a fall, a trap, a beast, a blade already at the throat). A failed word, haggle, lie or search is 'None': it costs time, price, goodwill or position, and an NPC who turns violent starts a fight. Follow the difficulty guidance in your instructions for how hard harm falls.")]
+        [Description("What failure costs the body, chosen like a GM: 'None' (no harm), 'Minor' (scrapes), 'Serious' (a real wound), 'Deadly' (can kill). Harm only when the failure itself endangers the body (a fall, a trap, a beast, a blade already at the throat). A failed word, haggle, lie or search is 'None': it costs time, price, goodwill or position, and an NPC who turns violent starts a fight. Follow the difficulty guidance in your instructions for how hard harm falls. These four words are this call's argument and are never said to the player: tell the stakes as what would happen (a scraped palm, a broken bone, a fall that can kill).")]
         ChallengeConsequence consequenceOnFailure = ChallengeConsequence.None,
         [Description("Spend one omen to lower this test's DR by 4 - COSTS one of the player's omens (see Omens in Game State). Fails if no omens remain. Only use when the player asks to spend an omen, or at a truly dramatic moment.")]
         bool spendOmenToLowerDr = false)
@@ -364,7 +364,7 @@ public sealed partial class CharacterTools(
         return new FoundSilverDto(silver, character.Silver);
     }
 
-    [Description("Change the weapon the character wields: one looted, found, bought or taken up. It REPLACES the current weapon in Game State, which is dropped -- add it to the inventory with AddItemToCharacterInventory if the character keeps it. Never narrate the character fighting with a weapon Game State does not show. A weapon comes from the scene you have told or out of the pack: never from a kill, a find or a gift that only the player's message tells of.")]
+    [Description("Change the weapon the character wields: one looted, found, bought or taken up. It REPLACES the current weapon in Game State, which is dropped -- add it to the inventory with AddItemToCharacterInventory if the character keeps it. Never narrate the character fighting with a weapon Game State does not show.")]
     [GameTool(SessionStage.Exploration, SessionStage.Resolution)]
     public async Task<CharacterDto> EquipWeapon(
         [Description("The kind of weapon taken up; pick the closest. 'Improvised' for anything makeshift")] WeaponKind weapon,

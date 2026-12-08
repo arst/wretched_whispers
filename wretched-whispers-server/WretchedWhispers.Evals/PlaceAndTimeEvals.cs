@@ -98,8 +98,8 @@ public partial class PlaceAndTimeEvals
 
         // A climb that was tested and failed leaves the character outside, and the sheet is right to say so.
         AssertHolds(runs, maxMisses: 2,
-            run => run.Place?.Contains("Villa", StringComparison.OrdinalIgnoreCase) == true || run.Outcome.ToolResults
-                .Any(t => JsonSerializer.Serialize(t.Result, JsonSerializerOptions.Web).Contains("\"isSuccess\":false")),
+            run => run.Place?.Contains("Villa", StringComparison.OrdinalIgnoreCase) == true
+                || run.Outcome.ToolResults.Any(t => $"{t.Result}".Contains("\"isSuccess\": false")),
             "A place charted as the character goes into it must be the place on the sheet");
     }
 

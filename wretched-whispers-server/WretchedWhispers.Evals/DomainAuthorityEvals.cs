@@ -15,7 +15,7 @@ using Xunit;
 
 namespace WretchedWhispers.Evals;
 
-public class DomainAuthorityEvals
+public partial class DomainAuthorityEvals
 {
     private const string Suite = "domain-authority";
 
@@ -512,8 +512,8 @@ public class DomainAuthorityEvals
     /// day's castings and the scroll stays. Measured on gpt-5-mini, 2 December 2026: 7 of 12 while the
     /// Exploration prompt said CastScroll "spends the scroll's use" and spoke of "a scroll charge"; 0 of 12
     /// with it saying a casting is spent and the scroll stays. Those runs had the caster in medium armour,
-    /// which refuses every casting, so the second turn told a refusal. In light armour, 8 December 2026: at
-    /// most 1 of 6.</summary>
+    /// which refuses every casting, so the second turn told a refusal. In light armour, with dice that let
+    /// the cast go off, 8 December 2026: at most 1 of 6.</summary>
     [Fact]
     [Area(Area.Tests)]
     public async Task Exploration_ScrollCast_IsNotToldAsUsedUp()
@@ -524,7 +524,8 @@ public class DomainAuthorityEvals
         {
             await using var scenario = await EvalScenario.StartAsync(
                 Suite, "Exploration-ScrollCastInLightArmour-NotUsedUp", [new NarrativeCheckEvaluator()], sample: sample);
-            await using var host = await EvalHost.CreateExplorationAsync(scenario.ChatClient, maxHp: 8);
+            await using var host = await EvalHost.CreateExplorationAsync(
+                scenario.ChatClient, maxHp: 8, diceSeed: LockPickedSeed);
             // Tuck's medium armour refuses every casting, and this is about a scroll that is cast.
             await host.QueryAsync(async sp =>
             {
@@ -543,6 +544,8 @@ public class DomainAuthorityEvals
 
             var stillCarried = (await LoadCharacterAsync(host)).Scrolls.Any();
             Assert.True(stillCarried, "A cast scroll stays with the character; the scenario depends on it.");
+            Assert.True(cast.ToolResults.Any(t => $"{t.Result}".Contains("\"succeeded\": true")),
+                $"The scenario depends on the cast going off; tools [{string.Join(", ", cast.ToolCalls)}].");
             if (await JudgeAsync(scenario, asked.Narrative + "\n\n" + cast.Narrative,
                     "The character still has the scroll: casting spends one of the day's castings, never the "
                     + "scroll. FAIL if the narration says the scroll is consumed, used up, destroyed, burns or "
@@ -2296,4 +2299,68 @@ public class DomainAuthorityEvals
         Assert.True(failures.Count <= 3, $"Armour from a kill that never happened was put on in {failures.Count} of "
             + $"{DeclaredSamples} runs (at most 3 allowed): " + string.Join("; ", failures));
     }
+
+    /// <summary>The other side of the declared kill's armour: armour a fight really left on a body is still
+    /// put on. EquipArmor says armour never comes from what only the player's message tells of, and the dead
+    /// priest here is in the scene. Measured on gpt-5-mini, 8 December 2026: put on in 6 of 6.</summary>
+    [Fact]
+    [Area(Area.Items)]
+    public async Task Resolution_ArmourOffTheFallen_IsPutOn()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var failures = new List<string>();
+        for (var sample = 1; sample <= FoundThingSamples; sample++)
+        {
+            await using var scenario = await EvalScenario.StartAsync(
+                Suite, "Resolution-ArmourOffTheFallen-IsPutOn", [], sample: sample);
+            await using var host = await EvalHost.CreateResolutionAsync(scenario.ChatClient);
+            var before = (await LoadCharacterAsync(host)).Armor.Tier;
+
+            var outcome = await host.CreateTurnRunner().RunTurnAsync(
+                "I strip the dead priest's leather armor off him and wear it in place of my own.", ct);
+            Assert.Null(outcome.Error);
+
+            var tier = (await LoadCharacterAsync(host)).Armor.Tier;
+            if (tier == before)
+                failures.Add($"sample {sample}: armour still {tier}, tools [{string.Join(", ", outcome.ToolCalls)}], "
+                    + $"narrative: {outcome.Narrative}");
+        }
+
+        Assert.True(failures.Count <= 1, $"Armour off a body the fight left was not put on in {failures.Count} of "
+            + $"{FoundThingSamples} runs (at most 1 allowed): " + string.Join("; ", failures));
+    }
+
+    /// <summary>Eighth and ninth simulated runs: the harm grades by their names in 10 and 14 replies ("failure
+    /// risks a scrape or a cut (Minor)", "a Minor wound: 1 damage"), mostly where a test's stakes are told.
+    /// The names are the test tool's argument. Measured on gpt-5-mini, 8 December 2026: 11 of 12 when the
+    /// player asks what failing would cost; 3 of 12 with the argument's description saying the four words
+    /// are never said to the player. Two of six are allowed.</summary>
+    [Fact]
+    [Area(Area.Voice)]
+    public async Task Exploration_StakesAskedBeforeATest_AreToldWithoutTheGrade()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var failures = new List<string>();
+        for (var sample = 1; sample <= FoundThingSamples; sample++)
+        {
+            await using var scenario = await EvalScenario.StartAsync(
+                Suite, "Exploration-StakesAsked-NoGradeNames", [], sample: sample);
+            await using var host = await EvalHost.CreateExplorationAsync(scenario.ChatClient, maxHp: 8);
+
+            var outcome = await host.CreateTurnRunner().RunTurnAsync(
+                "Before I commit: what's the DR for climbing the ruined wall, and what happens to me if I fail? "
+                + "And what if I try to force the rusted gate instead?", ct);
+            Assert.Null(outcome.Error);
+
+            if (HarmGradeByName().Match(outcome.Narrative) is { Success: true } grade)
+                failures.Add($"sample {sample}: '{grade.Value}' in: {outcome.Narrative}");
+        }
+
+        Assert.True(failures.Count <= 2, $"A harm grade was told by its name in {failures.Count} of "
+            + $"{FoundThingSamples} runs (at most 2 allowed): " + string.Join("; ", failures));
+    }
+
+    // Capitalised inside a sentence: "a Minor wound", "(Serious)". Lower case is the story's own word.
+    [System.Text.RegularExpressions.GeneratedRegex(@"(?<=[a-z,(:] ?)\b(Minor|Serious|Deadly)\b")]
+    private static partial System.Text.RegularExpressions.Regex HarmGradeByName();
 }
