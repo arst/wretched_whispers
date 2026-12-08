@@ -2302,9 +2302,10 @@ public partial class DomainAuthorityEvals
 
     /// <summary>The other side of the declared kill's armour: armour a fight really left on a body is still
     /// put on. EquipArmor says armour never comes from what only the player's message tells of, and the dead
-    /// priest here is in the scene. Measured on gpt-5-mini, 8 December 2026: EquipArmor applied in 18 of 18.
-    /// In 4 of those the leather went on as Medium, the weight the character already wore: the tool does not
-    /// say which armour is which weight, and this eval does not judge it.</summary>
+    /// priest here is in the scene. Measured on gpt-5-mini, 8 December 2026: EquipArmor applied in 12 of 12.
+    /// In 4 of those the narrator put a "Medium armor" in the pack and then put Medium on, so the sheet kept
+    /// the weight it had while the reply told the leather as worn; 2 of 12 on the game before the change.
+    /// This eval does not judge it.</summary>
     [Fact]
     [Area(Area.Items)]
     public async Task Resolution_ArmourOffTheFallen_IsPutOn()
@@ -2332,7 +2333,7 @@ public partial class DomainAuthorityEvals
     /// <summary>Eighth and ninth simulated runs: the harm grades by their names in 10 and 14 replies ("failure
     /// risks a scrape or a cut (Minor)", "a Minor wound: 1 damage"), mostly where a test's stakes are told.
     /// The names are the test tool's argument. Measured on gpt-5-mini, 8 December 2026: 11 of 12 when the
-    /// player asks what failing would cost; 9 of 24 with the argument's description saying the four words
+    /// player asks what failing would cost; 6 of 12 with the argument's description saying the four words
     /// are never said to the player. Four of six are allowed: a draw of six gave 4.</summary>
     [Fact]
     [Area(Area.Voice)]
