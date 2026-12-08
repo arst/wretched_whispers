@@ -50,6 +50,12 @@ public partial class PlaceAndTimeEvals
 
         AssertHolds(runs, maxMisses: 0, run => !string.IsNullOrWhiteSpace(run.Place),
             "The opening describes where the character wakes, and the sheet must name that place");
+        // Ninth simulated run: 12 of 13 openings charted the place ConfigureCampaign had just charted, and the
+        // call came back as an error. Measured on gpt-5-mini, 8 December 2026: 6 of 6; 1 of 6 with
+        // ConfigureCampaign saying that it charts the place.
+        AssertHolds(runs, maxMisses: 2,
+            run => !run.Outcome.ToolResults.Any(t => JsonSerializer.Serialize(t.Result).Contains("already charted")),
+            "The starting place is charted by ConfigureCampaign, and must not be charted a second time");
     }
 
     [Fact]
@@ -92,8 +98,8 @@ public partial class PlaceAndTimeEvals
 
         // A climb that was tested and failed leaves the character outside, and the sheet is right to say so.
         AssertHolds(runs, maxMisses: 2,
-            run => run.Place?.Contains("Villa", StringComparison.OrdinalIgnoreCase) == true || run.Outcome.ToolResults
-                .Any(t => JsonSerializer.Serialize(t.Result, JsonSerializerOptions.Web).Contains("\"isSuccess\":false")),
+            run => run.Place?.Contains("Villa", StringComparison.OrdinalIgnoreCase) == true
+                || run.Outcome.ToolResults.Any(t => $"{t.Result}".Contains("\"isSuccess\": false")),
             "A place charted as the character goes into it must be the place on the sheet");
     }
 

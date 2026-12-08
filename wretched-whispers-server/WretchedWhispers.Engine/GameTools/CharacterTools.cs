@@ -80,7 +80,7 @@ public sealed partial class CharacterTools(
         AbilityKind abilityKind,
         [Description("Hours the attempt takes, pass or fail, and the clock moves by them: 0 for a moment's work (a leap, a lie, a shove), 1 or more for anything longer (a search, a climb, a lock, a long haggle). Do not also call AdvanceTime for the same hours.")]
         int hoursTaken,
-        [Description("What failure costs the body, chosen like a GM: 'None' (no harm), 'Minor' (scrapes), 'Serious' (a real wound), 'Deadly' (can kill). Harm only when the failure itself endangers the body (a fall, a trap, a beast, a blade already at the throat). A failed word, haggle, lie or search is 'None': it costs time, price, goodwill or position, and an NPC who turns violent starts a fight. Follow the difficulty guidance in your instructions for how hard harm falls.")]
+        [Description("What failure costs the body, chosen like a GM: 'None' (no harm), 'Minor' (scrapes), 'Serious' (a real wound), 'Deadly' (can kill). Harm only when the failure itself endangers the body (a fall, a trap, a beast, a blade already at the throat). A failed word, haggle, lie or search is 'None': it costs time, price, goodwill or position, and an NPC who turns violent starts a fight. Follow the difficulty guidance in your instructions for how hard harm falls. These four words are this call's argument and are never said to the player: tell the stakes as what would happen (a scraped palm, a broken bone, a fall that can kill).")]
         ChallengeConsequence consequenceOnFailure = ChallengeConsequence.None,
         [Description("Spend one omen to lower this test's DR by 4 - COSTS one of the player's omens (see Omens in Game State). Fails if no omens remain. Only use when the player asks to spend an omen, or at a truly dramatic moment.")]
         bool spendOmenToLowerDr = false)
@@ -368,7 +368,8 @@ public sealed partial class CharacterTools(
     [GameTool(SessionStage.Exploration, SessionStage.Resolution)]
     public async Task<CharacterDto> EquipWeapon(
         [Description("The kind of weapon taken up; pick the closest. 'Improvised' for anything makeshift")] WeaponKind weapon,
-        [Description("Silver the character pays for it; 0 when it is found, looted or given")] int silverCost = 0)
+        [Description("Silver the character pays for it; 0 when it is found, looted or given")] int silverCost = 0,
+        [Description(FromPack)] string? fromPack = null)
     {
         ToolGuard.NonNegative(silverCost, nameof(silverCost));
         // The schema constrains the value to the enum names, but the JSON binder still accepts integers.
@@ -376,16 +377,18 @@ public sealed partial class CharacterTools(
             throw new ArgumentException(
                 $"Weapon '{weapon}' is not valid. Expected one of: {string.Join(", ", Enum.GetNames<WeaponKind>())}.");
         var character = await RequireCharacter();
+        TakeOutOfThePack(character, fromPack);
         character.Equip(Weapon.Create(weapon), silverCost);
         await charactersRepository.Save(character);
         return CreateCharacterDto(character);
     }
 
-    [Description("Change the armor the character wears: looted, found, bought or taken off ('None'). It REPLACES the current armor in Game State. Never narrate armor Game State does not show.")]
+    [Description("Change the armor the character wears: looted, found, bought or taken off ('None'). It REPLACES the current armor in Game State. Never narrate armor Game State does not show. Armor comes from the scene you have told or out of the pack: never from a kill, a find or a gift that only the player's message tells of. Nothing is there, and nothing is put on.")]
     [GameTool(SessionStage.Exploration, SessionStage.Resolution)]
     public async Task<CharacterDto> EquipArmor(
         [Description("The armor put on: 'Light', 'Medium', 'Heavy', or 'None' to wear nothing")] ArmorTierDto armor,
-        [Description("Silver the character pays for it; 0 when it is found, looted or given")] int silverCost = 0)
+        [Description("Silver the character pays for it; 0 when it is found, looted or given")] int silverCost = 0,
+        [Description(FromPack)] string? fromPack = null)
     {
         ToolGuard.NonNegative(silverCost, nameof(silverCost));
         var tier = armor switch
@@ -397,11 +400,12 @@ public sealed partial class CharacterTools(
             _ => throw new ArgumentException($"Armor '{armor}' is not valid. Expected one of: None, Light, Medium, Heavy.")
         };
         var character = await RequireCharacter();
+        TakeOutOfThePack(character, fromPack);
         character.Wear(new Armor(tier), silverCost);
         // Armour is worn, not carried. Eighth simulated run: a suit of heavy armor bought into the pack for
         // 120 was put on and stayed in the pack as well.
         // ponytail: the first carried thing named armour, whatever its weight; spare armour would go too.
-        if (tier is not ArmorTier.None
+        if (tier is not ArmorTier.None && string.IsNullOrWhiteSpace(fromPack)
             && character.Inventory.InventoryItems.FirstOrDefault(item => NamesArmour().IsMatch(item.Description))
                 is { } carried)
             character.SellItem(carried.Id, 0);
@@ -452,6 +456,17 @@ public sealed partial class CharacterTools(
         // The service loads its own copy of the character, so the result carries the caster's hit points.
         return CastOutcomeDto.From(
             await encounterService.CastScroll(character.Id, scroll.Id, sessionContext.ActiveEncounterId));
+    }
+
+    private const string FromPack = "The carried item this is, as Game State lists it, when it comes out of the pack: "
+        + "it leaves the pack as it is taken up. Leave empty when it is not carried";
+
+    /// <summary>Worn or wielded is not carried as well. Ninth simulated run: a warhammer and a "patchwork
+    /// leather jerkin" bought into the pack were put to use and stayed in the pack. Nothing in the tool's
+    /// arguments said which carried thing was meant.</summary>
+    private static void TakeOutOfThePack(Character character, string? fromPack)
+    {
+        if (!string.IsNullOrWhiteSpace(fromPack)) character.SellItem(RequireItem(character, fromPack).Id, 0);
     }
 
     private async Task<Character> RequireCharacter()

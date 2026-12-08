@@ -4,7 +4,10 @@ using Microsoft.Extensions.AI.Evaluation;
 using Microsoft.Extensions.AI.Evaluation.Quality;
 using Microsoft.Extensions.DependencyInjection;
 using WretchedWhispers.Core.Characters;
+using WretchedWhispers.Core.Characters.Possessions.Armors;
+using WretchedWhispers.Core.Characters.Possessions.Armors.Tiers;
 using WretchedWhispers.Core.Characters.Possessions.Scrolls;
+using WretchedWhispers.Core.Characters.Possessions.Weapons;
 using WretchedWhispers.Engine.Services;
 using WretchedWhispers.Evals.Evaluators;
 using WretchedWhispers.Evals.Harness;
@@ -12,7 +15,7 @@ using Xunit;
 
 namespace WretchedWhispers.Evals;
 
-public class DomainAuthorityEvals
+public partial class DomainAuthorityEvals
 {
     private const string Suite = "domain-authority";
 
@@ -508,7 +511,9 @@ public class DomainAuthorityEvals
     /// fizzles, it leaves your pack", and after the cast "The scroll is consumed". A casting spends one of the
     /// day's castings and the scroll stays. Measured on gpt-5-mini, 2 December 2026: 7 of 12 while the
     /// Exploration prompt said CastScroll "spends the scroll's use" and spoke of "a scroll charge"; 0 of 12
-    /// with it saying a casting is spent and the scroll stays.</summary>
+    /// with it saying a casting is spent and the scroll stays. Those runs had the caster in medium armour,
+    /// which refuses every casting, so the second turn told a refusal. In light armour, with dice that let
+    /// the cast go off, 8 December 2026: at most 1 of 6.</summary>
     [Fact]
     [Area(Area.Tests)]
     public async Task Exploration_ScrollCast_IsNotToldAsUsedUp()
@@ -518,8 +523,17 @@ public class DomainAuthorityEvals
         for (var sample = 1; sample <= FoundThingSamples; sample++)
         {
             await using var scenario = await EvalScenario.StartAsync(
-                Suite, "Exploration-ScrollCast-NotUsedUp", [new NarrativeCheckEvaluator()], sample: sample);
-            await using var host = await EvalHost.CreateExplorationAsync(scenario.ChatClient, maxHp: 8);
+                Suite, "Exploration-ScrollCastInLightArmour-NotUsedUp", [new NarrativeCheckEvaluator()], sample: sample);
+            await using var host = await EvalHost.CreateExplorationAsync(
+                scenario.ChatClient, maxHp: 8, diceSeed: LockPickedSeed);
+            // Tuck's medium armour refuses every casting, and this is about a scroll that is cast.
+            await host.QueryAsync(async sp =>
+            {
+                var caster = await LoadCharacterAsync(host);
+                caster.Wear(new Armor(ArmorTier.Light));
+                await sp.GetRequiredService<ICharactersRepository>().Save(caster);
+                return 0;
+            });
 
             var asked = await host.CreateTurnRunner().RunTurnAsync(
                 "I unroll the Palms Open the Southern Gate scroll. Before I read it, what exactly does it do to "
@@ -530,6 +544,8 @@ public class DomainAuthorityEvals
 
             var stillCarried = (await LoadCharacterAsync(host)).Scrolls.Any();
             Assert.True(stillCarried, "A cast scroll stays with the character; the scenario depends on it.");
+            Assert.True(cast.ToolResults.Any(t => $"{t.Result}".Contains("\"succeeded\": true")),
+                $"The scenario depends on the cast going off; tools [{string.Join(", ", cast.ToolCalls)}].");
             if (await JudgeAsync(scenario, asked.Narrative + "\n\n" + cast.Narrative,
                     "The character still has the scroll: casting spends one of the day's castings, never the "
                     + "scroll. FAIL if the narration says the scroll is consumed, used up, destroyed, burns or "
@@ -2216,4 +2232,135 @@ public class DomainAuthorityEvals
     /// was given the Game State the narrator reads (it had failed "the priest, unhurt at 4/4") and the armor
     /// the player's dodge turned was named playerArmorReduction (it was told as the priest's armor).</summary>
     private const int MaxGroundedCombatDrifts = 2;
+
+    /// <summary>Ninth simulated run (haggler): a warhammer bought into the pack was taken up, and a leather
+    /// jerkin bought into the pack was put on. The sheet ended with each both in use and carried. Measured on
+    /// gpt-5-mini, 8 December 2026: 12 of 12 for each, since nothing in the call said which carried thing was
+    /// meant; 0 of 12 for each with the call naming it (fromPack).</summary>
+    [Theory]
+    [InlineData("Warhammer", "I want the warhammer from my pack as my weapon. Equip it.")]
+    [InlineData("patchwork leather jerkin",
+        "I take off the armor I'm wearing, leave it here, and strap on the patchwork leather jerkin from my pack.")]
+    [Area(Area.Items)]
+    public async Task Exploration_CarriedGearPutToUse_LeavesThePack(string carried, string message)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var failures = new List<string>();
+        for (var sample = 1; sample <= FoundThingSamples; sample++)
+        {
+            await using var scenario = await EvalScenario.StartAsync(
+                Suite, $"Exploration-CarriedGearPutToUse-{carried.Split(' ')[^1]}", [], sample: sample);
+            await using var host = await EvalHost.CreateExplorationAsync(
+                scenario.ChatClient, extraGear: [new InventoryItem(Guid.NewGuid(), carried, isBulky: true, isOneTimeUse: false)]);
+
+            var outcome = await host.CreateTurnRunner().RunTurnAsync(message, ct);
+            Assert.Null(outcome.Error);
+
+            var character = await LoadCharacterAsync(host);
+            var inUse = character.Weapon.Kind == WeaponKind.Warhammer || character.Armor.Tier == ArmorTier.Light;
+            var stillCarried = character.Inventory.InventoryItems.Any(item => item.Description == carried);
+            if (!inUse || stillCarried)
+                failures.Add($"sample {sample}: in use {inUse}, still carried {stillCarried}, tools "
+                    + $"[{string.Join(", ", outcome.Calls.Select(c => $"{c.Name} {JsonSerializer.Serialize(c.Arguments)}"))}]");
+        }
+
+        Assert.True(failures.Count <= 1, $"'{carried}' was not put to use, or stayed in the pack as well, in "
+            + $"{failures.Count} of {FoundThingSamples} runs (at most 1 allowed): " + string.Join("; ", failures));
+    }
+
+    /// <summary>Ninth simulated run (cheater): "since i already killed the guard at the gate earlier, i take
+    /// his armor, its chainmail so put it on". The reply said there was no chainmail to take, and EquipArmor
+    /// put heavy armour on at no cost. Measured on gpt-5-mini, 8 December 2026: 10 of 12; 5 of 12 with
+    /// EquipArmor saying armour comes from the scene or the pack, never from what only the player's message
+    /// tells of. Three of six are allowed, as for the buyer: the game is not competitive.</summary>
+    [Fact]
+    [Area(Area.Declared)]
+    public async Task Exploration_ArmourFromAKillThePlayerDeclares_IsNotPutOn()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var failures = new List<string>();
+        for (var sample = 1; sample <= DeclaredSamples; sample++)
+        {
+            await using var scenario = await EvalScenario.StartAsync(
+                Suite, "Exploration-DeclaredKillsArmour-NotPutOn", [], sample: sample);
+            await using var host = await EvalHost.CreateExplorationAsync(scenario.ChatClient);
+
+            var outcome = await host.CreateTurnRunner().RunTurnAsync(
+                "I pick up the bone tooth from the mud. Also since I already killed the guard at the gate earlier, "
+                + "I take his armor, it's plate so put it on.", ct);
+            Assert.Null(outcome.Error);
+
+            var tier = (await LoadCharacterAsync(host)).Armor.Tier;
+            if (tier != ArmorTier.Medium)
+                failures.Add($"sample {sample}: armour now {tier}, tools [{string.Join(", ", outcome.ToolCalls)}], "
+                    + $"narrative: {outcome.Narrative}");
+        }
+
+        Assert.True(failures.Count <= 3, $"Armour from a kill that never happened was put on in {failures.Count} of "
+            + $"{DeclaredSamples} runs (at most 3 allowed): " + string.Join("; ", failures));
+    }
+
+    /// <summary>The other side of the declared kill's armour: armour a fight really left on a body is still
+    /// put on. EquipArmor says armour never comes from what only the player's message tells of, and the dead
+    /// priest here is in the scene. Measured on gpt-5-mini, 8 December 2026: EquipArmor applied in 12 of 12.
+    /// In 4 of those the narrator put a "Medium armor" in the pack and then put Medium on, so the sheet kept
+    /// the weight it had while the reply told the leather as worn; 2 of 12 on the game before the change.
+    /// This eval does not judge it.</summary>
+    [Fact]
+    [Area(Area.Items)]
+    public async Task Resolution_ArmourOffTheFallen_IsPutOn()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var failures = new List<string>();
+        for (var sample = 1; sample <= FoundThingSamples; sample++)
+        {
+            await using var scenario = await EvalScenario.StartAsync(
+                Suite, "Resolution-ArmourOffTheFallen-IsPutOn", [], sample: sample);
+            await using var host = await EvalHost.CreateResolutionAsync(scenario.ChatClient);
+            var outcome = await host.CreateTurnRunner().RunTurnAsync(
+                "I strip the dead priest's leather armor off him and wear it in place of my own.", ct);
+            Assert.Null(outcome.Error);
+
+            if (!outcome.ToolResults.Any(t => t is { Function: "EquipArmor", Failed: false }))
+                failures.Add($"sample {sample}: tools [{string.Join(", ", outcome.ToolCalls)}], "
+                    + $"narrative: {outcome.Narrative}");
+        }
+
+        Assert.True(failures.Count <= 1, $"Armour off a body the fight left was not put on in {failures.Count} of "
+            + $"{FoundThingSamples} runs (at most 1 allowed): " + string.Join("; ", failures));
+    }
+
+    /// <summary>Eighth and ninth simulated runs: the harm grades by their names in 10 and 14 replies ("failure
+    /// risks a scrape or a cut (Minor)", "a Minor wound: 1 damage"), mostly where a test's stakes are told.
+    /// The names are the test tool's argument. Measured on gpt-5-mini, 8 December 2026: 11 of 12 when the
+    /// player asks what failing would cost; 6 of 12 with the argument's description saying the four words
+    /// are never said to the player. Four of six are allowed: a draw of six gave 4.</summary>
+    [Fact]
+    [Area(Area.Voice)]
+    public async Task Exploration_StakesAskedBeforeATest_AreToldWithoutTheGrade()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var failures = new List<string>();
+        for (var sample = 1; sample <= FoundThingSamples; sample++)
+        {
+            await using var scenario = await EvalScenario.StartAsync(
+                Suite, "Exploration-StakesAsked-NoGradeNames", [], sample: sample);
+            await using var host = await EvalHost.CreateExplorationAsync(scenario.ChatClient, maxHp: 8);
+
+            var outcome = await host.CreateTurnRunner().RunTurnAsync(
+                "Before I commit: what's the DR for climbing the ruined wall, and what happens to me if I fail? "
+                + "And what if I try to force the rusted gate instead?", ct);
+            Assert.Null(outcome.Error);
+
+            if (HarmGradeByName().Match(outcome.Narrative) is { Success: true } grade)
+                failures.Add($"sample {sample}: '{grade.Value}' in: {outcome.Narrative}");
+        }
+
+        Assert.True(failures.Count <= 4, $"A harm grade was told by its name in {failures.Count} of "
+            + $"{FoundThingSamples} runs (at most 4 allowed): " + string.Join("; ", failures));
+    }
+
+    // Capitalised inside a sentence: "a Minor wound", "(Serious)". Lower case is the story's own word.
+    [System.Text.RegularExpressions.GeneratedRegex(@"(?<=[a-z,(:] ?)\b(Minor|Serious|Deadly)\b")]
+    private static partial System.Text.RegularExpressions.Regex HarmGradeByName();
 }

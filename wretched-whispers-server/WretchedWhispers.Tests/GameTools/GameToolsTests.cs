@@ -337,6 +337,38 @@ public class GameToolsTests
         Assert.Equal("torch", Assert.Single(hero.Inventory.InventoryItems).Description);
     }
 
+    // Ninth simulated run: a warhammer and a leather jerkin bought into the pack were put to use and stayed
+    // in the pack as well. Nothing in "patchwork leather jerkin" says armour, so the narrator names the item.
+    [Fact]
+    public async Task EquipTools_GearTakenFromThePack_LeavesThePack()
+    {
+        var hero = HeroInSession();
+        Carry(hero, "Warhammer");
+        Carry(hero, "patchwork leather jerkin");
+        Carry(hero, "torch");
+
+        await CharacterTools().EquipWeapon(WeaponKind.Warhammer, fromPack: "Warhammer");
+        var sheet = await CharacterTools().EquipArmor(ArmorTierDto.Light, fromPack: "patchwork leather jerkin");
+
+        Assert.Equal(WeaponKind.Warhammer, sheet.WeaponKind);
+        Assert.Equal(ArmorTierDto.Light, sheet.ArmorTier);
+        Assert.Equal("torch", Assert.Single(hero.Inventory.InventoryItems).Description);
+    }
+
+    [Fact]
+    public async Task EquipArmor_FromPackNamingNothingCarried_IsRefusedWithWhatIsCarried()
+    {
+        var hero = HeroInSession();
+        Carry(hero, "torch");
+        var worn = hero.Armor.Tier;
+
+        var refusal = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => CharacterTools().EquipArmor(ArmorTierDto.Heavy, fromPack: "leather jerkin"));
+
+        Assert.Contains("torch", refusal.Message);
+        Assert.Equal(worn, hero.Armor.Tier);
+    }
+
     [Fact]
     public async Task EquipTools_ChangeTheSheetAndChargeTheSilver()
     {
@@ -471,9 +503,20 @@ public class GameToolsTests
     {
         var round = new CombatRoundOutcome(null, null, null, [], [], false, EncounterEndReason.None, 5, false);
 
-        Assert.Null(CombatRoundOutcomeDto.From(round).Omens);
+        Assert.Null(CombatRoundOutcomeDto.From(round, CombatOmenUse.None).Omens);
         Assert.Equal("One omen was spent this round. Omens left: 0.",
-            CombatRoundOutcomeDto.From(round with { PlayerOmensLeft = 0 }).Omens);
+            CombatRoundOutcomeDto.From(round with { PlayerOmensLeft = 0 }, CombatOmenUse.MaxDamage).Omens);
+    }
+
+    // Ninth simulated run: an omen asked for on a flight that nothing struck was told as spent twice. The
+    // round's result said nothing about it, and the sheet kept all three.
+    [Fact]
+    public void CombatRound_ThatWasAskedForAnOmenAndSpentNone_SaysSo()
+    {
+        var round = new CombatRoundOutcome(null, null, null, [], [], false, EncounterEndReason.None, 5, false);
+
+        Assert.Equal("No omen was spent this round: nothing came that it could change. The omens are as they were.",
+            CombatRoundOutcomeDto.From(round, CombatOmenUse.ReduceDamageTaken).Omens);
     }
 
     // The model copied the scroll's whole line from Game State as its name.
@@ -503,8 +546,8 @@ public class GameToolsTests
     {
         var round = new CombatRoundOutcome(null, null, null, [], [], true, EncounterEndReason.PlayerDead, 0, false);
 
-        Assert.True(CombatRoundOutcomeDto.From(round).PlayerDead);
-        Assert.False(CombatRoundOutcomeDto.From(round with { EndReason = EncounterEndReason.None }).PlayerDead);
+        Assert.True(CombatRoundOutcomeDto.From(round, CombatOmenUse.None).PlayerDead);
+        Assert.False(CombatRoundOutcomeDto.From(round with { EndReason = EncounterEndReason.None }, CombatOmenUse.None).PlayerDead);
     }
 
     [Fact]

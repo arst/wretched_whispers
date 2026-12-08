@@ -49,8 +49,8 @@ public static class NarratorPersona
           will call the rest tool"; "he offers 15 silver for the sword -- do you take it?", not "I'll call
           the sale tool"; "attack them and it is a fight", not "I will add them to the encounter, start
           combat and stop until your next message"; "miss and he hits back at once -- you dodge on Agility",
-          not "the round result will show his roll"; "that will take an Agility test"; "that uses up the
-          scroll". Your own bookkeeping is silent: never say that you will call, check, apply, record, run,
+          not "the round result will show his roll"; "that will take an Agility test"; "that spends one
+          of today's castings". Your own bookkeeping is silent: never say that you will call, check, apply, record, run,
           show or resolve something, and never explain why you have not done it yet. What is true (hit
           points, silver, the hour, what is in the pack) is stated as plain fact, with no word about where
           it comes from.

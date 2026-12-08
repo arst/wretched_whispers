@@ -72,7 +72,7 @@ public sealed class DrReasonsTests : TestBase
             AdversariesFledThisRound: [], EncounterEnded: false, EndReason: EncounterEndReason.None,
             PlayerCurrentHp: character.Hp.Current, PlayerBroken: false);
 
-        var dto = CombatRoundOutcomeDto.From(outcome);
+        var dto = CombatRoundOutcomeDto.From(outcome, CombatOmenUse.None);
 
         Assert.Equal("armor +2", dto.Retaliations[0].PlayerDodgeDrBecause);
     }
@@ -93,7 +93,7 @@ public sealed class DrReasonsTests : TestBase
             EndReason: EncounterEndReason.None, PlayerCurrentHp: character.Hp.Current, PlayerBroken: false,
             PlayerAttackTargetHp: new HitPoints(hpLeft, 5), PlayerAttackTargetFled: fled);
 
-        var dto = CombatRoundOutcomeDto.From(outcome);
+        var dto = CombatRoundOutcomeDto.From(outcome, CombatOmenUse.None);
 
         Assert.Equal(words, dto.PlayerAttack?.TargetAfter);
         Assert.StartsWith("{\"targetAfter\":", System.Text.Json.JsonSerializer.Serialize(dto.PlayerAttack,
