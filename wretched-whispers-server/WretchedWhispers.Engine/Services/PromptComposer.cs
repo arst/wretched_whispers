@@ -32,7 +32,13 @@ public sealed class PromptComposer
     private static string ComposeInstructions(SessionContext context)
     {
         var stage = context.DeriveStage();
-        var difficulty = DifficultyPresets.For(context.Campaign?.Difficulty ?? Difficulty.Grim);
+        var level = context.Campaign?.Difficulty ?? Difficulty.Grim;
+        var difficulty = DifficultyPresets.For(level);
+        // The grades' names leaked to the player until the narrator had something to say in their place:
+        // the dice, and in story mode plain words, where the table is kept out of sight.
+        var stakes = level is Difficulty.StoryMode
+            ? "What a failed test costs the body: Minor a scrape or a bruise, Serious a real wound, Deadly one that can kill. Minor, Serious and Deadly are names for a tool's argument. Asked what failing would cost, say the wound in the story's own words (\"fail and you fall hard on the stones, and it will hurt\"), never the name, and never dice or a number of hit points."
+            : $"What a failed test costs the body, in dice: Minor {difficulty.MinorDamage}, Serious {difficulty.SeriousDamage}, Deadly {difficulty.DeadlyDamage}. Minor, Serious and Deadly are names for a tool's argument. Asked what failing would cost, say the wound and its dice (\"fail and you fall: {difficulty.SeriousDamage} damage\"), never the name.";
 
         return $"""
             {NarratorPersona.Text}
@@ -42,7 +48,7 @@ public sealed class PromptComposer
 
             ## Difficulty
             {difficulty.GmToneNote}
-            What a failed test costs the body, in dice: Minor {difficulty.MinorDamage}, Serious {difficulty.SeriousDamage}, Deadly {difficulty.DeadlyDamage}. Minor, Serious and Deadly are names for a tool's argument. Asked what failing would cost, say the wound and its dice ("fail and you fall: {difficulty.SeriousDamage} damage"), never the name.
+            {stakes}
             {ComposeClassSection(context)}
             """;
     }

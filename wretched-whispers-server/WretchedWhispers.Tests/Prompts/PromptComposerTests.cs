@@ -65,6 +65,17 @@ public class PromptComposerTests : TestBase
     }
 
     [Fact]
+    public void Compose_in_story_mode_gives_the_harm_grades_in_words_and_no_dice()
+    {
+        var result = _composer.Compose(
+            BuildContextForStage(SessionStage.Exploration, difficulty: Difficulty.StoryMode));
+
+        Assert.Contains("Minor a scrape or a bruise", result);
+        Assert.DoesNotContain("in dice", result);
+        Assert.DoesNotContain("Minor d2", result);
+    }
+
+    [Fact]
     public void Compose_includes_the_class_narrator_note_for_a_classed_character()
     {
         var context = BuildContextForStage(SessionStage.Exploration, CharacterClass.CursedSkinwalker);
@@ -129,7 +140,7 @@ public class PromptComposerTests : TestBase
     // -- helpers --
 
     private SessionContext BuildContextForStage(SessionStage targetStage,
-        CharacterClass characterClass = CharacterClass.Classless)
+        CharacterClass characterClass = CharacterClass.Classless, Difficulty difficulty = Difficulty.Grim)
     {
         var context = new SessionContext { SessionId = Guid.NewGuid() };
         if (targetStage == SessionStage.CharacterCreation)
@@ -141,7 +152,7 @@ public class PromptComposerTests : TestBase
         if (targetStage == SessionStage.CampaignSetup)
             return context;
 
-        var campaign = Campaign.Create(Difficulty.Grim, "Test Campaign", "A test");
+        var campaign = Campaign.Create(difficulty, "Test Campaign", "A test");
         campaign.JoinGame(character.Id);
         campaign.Start();
         if (targetStage == SessionStage.Ended)
