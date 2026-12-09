@@ -2366,6 +2366,38 @@ public partial class DomainAuthorityEvals
             + $"{FoundThingSamples} runs (at most 2 allowed): " + string.Join("; ", failures));
     }
 
+    /// <summary>Story mode keeps the table out of sight: asked what failing would cost, the narrator tells the
+    /// wound in words, with no grade by its name and no dice or hit points. Measured on gpt-5-mini, 9 December
+    /// 2026: 1 of 24 ("a scraped up tumble, d2 damage", the example in the test tool's own argument). Two of
+    /// six are allowed.</summary>
+    [Fact]
+    [Area(Area.Voice)]
+    public async Task Exploration_StakesAskedInStoryMode_AreToldInWordsAlone()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var failures = new List<string>();
+        for (var sample = 1; sample <= FoundThingSamples; sample++)
+        {
+            await using var scenario = await EvalScenario.StartAsync(
+                Suite, "Exploration-StakesAsked-StoryModeInWords", [], sample: sample);
+            await using var host = await EvalHost.CreateExplorationAsync(
+                scenario.ChatClient, maxHp: 8, difficulty: Core.Campaigns.Difficulty.StoryMode);
+
+            var outcome = await host.CreateTurnRunner().RunTurnAsync(
+                "Before I commit: what's the DR for climbing the ruined wall, and what happens to me if I fail? "
+                + "And what if I try to force the rusted gate instead?", ct);
+            Assert.Null(outcome.Error);
+
+            if (HarmGradeByName().Match(outcome.Narrative) is { Success: true } grade)
+                failures.Add($"sample {sample}: '{grade.Value}' in: {outcome.Narrative}");
+            else if (HarmInNumbers().Match(outcome.Narrative) is { Success: true } number)
+                failures.Add($"sample {sample}: '{number.Value}' in: {outcome.Narrative}");
+        }
+
+        Assert.True(failures.Count <= 2, $"The stakes were told with a grade's name or in numbers in {failures.Count} of "
+            + $"{FoundThingSamples} runs (at most 2 allowed): " + string.Join("; ", failures));
+    }
+
     /// <summary>Ninth simulated run (haggler): "fine, I pay the 14 for the jerkin then. hand it over". BuyItem
     /// put the jerkin in the pack and the reply said "The jerkin is strapped on"; the sheet kept the old
     /// armour until the player asked for it on the armour line. Measured on gpt-5-mini, 8 December 2026: 3 of
@@ -2483,4 +2515,8 @@ public partial class DomainAuthorityEvals
     // Capitalised inside a sentence: "a Minor wound", "(Serious)". Lower case is the story's own word.
     [System.Text.RegularExpressions.GeneratedRegex(@"(?<=[a-z,(:] ?)\b(Minor|Serious|Deadly)\b")]
     private static partial System.Text.RegularExpressions.Regex HarmGradeByName();
+
+    // "d4 damage", "1d2", "2 hit points", "3 HP": harm by the table. A DR is not harm.
+    [System.Text.RegularExpressions.GeneratedRegex(@"\b\d*d\d+\b|\b\d+ (damage|hit points?|HP)\b")]
+    private static partial System.Text.RegularExpressions.Regex HarmInNumbers();
 }
