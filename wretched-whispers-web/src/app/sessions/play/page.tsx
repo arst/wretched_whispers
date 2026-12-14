@@ -70,19 +70,9 @@ function GameSession({ id }: { id: string }) {
     return () => clearTimeout(timer);
   }, [error, clearError]);
 
-  // Transition from splash once the opening turn has narration to show
-  useEffect(() => {
-    if (showSplash && hasNarration) {
-      setShowSplash(false);
-    }
-  }, [showSplash, hasNarration]);
-
-  // If the opening turn fails (e.g. rate-limited), drop the splash so the retry banner is reachable.
-  useEffect(() => {
-    if (showSplash && error) {
-      setShowSplash(false);
-    }
-  }, [showSplash, error]);
+  // The splash goes once the opening turn has narration to show, or fails (e.g. rate-limited), so the
+  // retry banner is reachable.
+  const splashVisible = showSplash && !hasNarration && !error;
 
   // Load session on mount
   useEffect(() => {
@@ -228,7 +218,10 @@ function GameSession({ id }: { id: string }) {
     <div className="flex h-screen flex-col pt-14">
       {/* Splash screen for new character creation sessions */}
       {!splashDismissed && (
-        <SplashScreen show={showSplash} onTransition={handleSplashTransition} />
+        <SplashScreen
+          show={splashVisible}
+          onTransition={handleSplashTransition}
+        />
       )}
 
       <RecapModal
