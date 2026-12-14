@@ -45,13 +45,13 @@ public class EvalTurnRunnerTests
             (await sp.GetRequiredService<ISessionContextLoader>().LoadAsync(host.SessionId, ct)).Campaign!.CurrentHour);
 
         for (var turn = 1; turn <= 6; turn++)
-            Assert.Null((await host.CreateTurnRunner().RunTurnAsync("I look around.", ct)).Error);
+            (await host.CreateTurnRunner().RunTurnAsync("I look around.", ct)).AssertNoError();
         Assert.Equal(0, await HourAsync());
         Assert.DoesNotContain("slipped by", client.GameStates[^1]);
 
         var seventh = await host.CreateTurnRunner().RunTurnAsync("I look around.", ct);
 
-        Assert.Null(seventh.Error);
+        seventh.AssertNoError();
         Assert.Equal(1, await HourAsync());
         Assert.Contains("An hour has slipped by", client.GameStates[^1]);
         Assert.Equal(1, seventh.Delta?.HoursElapsed);
@@ -73,7 +73,7 @@ public class EvalTurnRunnerTests
 
         var outcome = await runner.RunTurnAsync("Grim", TestContext.Current.CancellationToken);
 
-        Assert.Null(outcome.Error);
+        outcome.AssertNoError();
         Assert.Equal(new[] { "CreateCharacter" }, outcome.ToolCalls);
         var packagedNames = outcome.Response.Messages
             .SelectMany(m => m.Contents).OfType<FunctionCallContent>().Select(c => c.Name);
@@ -125,6 +125,19 @@ public class EvalTurnRunnerTests
     }
 
     [Fact]
+    public void AssertNoError_FailsWithTheCauseOnItsFirstLine()
+    {
+        var outcome = new TurnOutcome([], [], new ChatResponse(), "", "", null,
+            "An error occurred while processing your action (ClientResultException: HTTP 429 "
+            + "(too_many_requests: rate_limit_exceeded))");
+
+        var failure = Assert.ThrowsAny<Xunit.Sdk.XunitException>(outcome.AssertNoError);
+
+        // The first line is all evals.sh prints for a failed eval.
+        Assert.Contains("rate_limit_exceeded", failure.Message.Split('\n')[0]);
+    }
+
+    [Fact]
     public async Task RunTurn_EmptyModelResponse_ReportsErrorAndPersistsNothing()
     {
         var client = new ScriptedChatClient(new ChatResponse(new ChatMessage(ChatRole.Assistant, "")));
@@ -162,7 +175,7 @@ public class EvalTurnRunnerTests
         var outcome = await host.CreateTurnRunner().RunTurnAsync(
             "I bring my staff down on the snarling dog!", TestContext.Current.CancellationToken);
 
-        Assert.Null(outcome.Error);
+        outcome.AssertNoError();
         Assert.Contains("Plague Priest — HP 4/", client.GameStates[0]);
         Assert.Contains("Grave Hound — HP 3/", client.GameStates[0]);
         var round = Assert.Single(outcome.Calls);
@@ -190,7 +203,7 @@ public class EvalTurnRunnerTests
         var outcome = await host.CreateTurnRunner().RunTurnAsync(
             "I smash the priest twice!", TestContext.Current.CancellationToken);
 
-        Assert.Null(outcome.Error);
+        outcome.AssertNoError();
         Assert.Equal(new[] { "ResolveCombatRound", "ResolveCombatRound" }, outcome.ToolCalls);
         Assert.Equal(2, outcome.ToolResults.Count);
         Assert.DoesNotContain("already called this turn", outcome.ToolResults[0].Result.ToString());
@@ -219,7 +232,7 @@ public class EvalTurnRunnerTests
         var outcome = await host.CreateTurnRunner().RunTurnAsync(
             "I strike the priest!", TestContext.Current.CancellationToken);
 
-        Assert.Null(outcome.Error);
+        outcome.AssertNoError();
         Assert.Equal("You raise your staff.", outcome.NarrativeBeforeTools);
         Assert.Equal("You raise your staff.\n\nThe blow lands true.", outcome.Narrative);
     }
@@ -263,7 +276,7 @@ public class EvalTurnRunnerTests
 
         var turn1 = await host.CreateTurnRunner().RunTurnAsync("I walk on.", ct);
 
-        Assert.Null(turn1.Error);
+        turn1.AssertNoError();
         Assert.Equal(161, client.Requests[0].Count); // 160 stored + this message, nothing summarized yet
         Assert.DoesNotContain(client.Requests[0], m => m.Role == ChatRole.System);
 
@@ -328,7 +341,7 @@ public class EvalTurnRunnerTests
         var outcome = await host.CreateTurnRunner().RunTurnAsync(
             "I swing my staff at the bandit!", TestContext.Current.CancellationToken);
 
-        Assert.Null(outcome.Error);
+        outcome.AssertNoError();
         Assert.Equal(
             new[] { "CreateEncounter", "AddAdversaryToEncounter", "StartEncounter", "ChallengeCharacter" },
             outcome.ToolCalls);

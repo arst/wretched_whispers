@@ -49,7 +49,7 @@ public class LongGameEvals
             for (var turn = 0; turn < Turns.Length; turn++)
             {
                 var outcome = await host.CreateTurnRunner().RunTurnAsync(Turns[turn], ct);
-                Assert.Null(outcome.Error);
+                outcome.AssertNoError();
                 var sheet = await SheetAsync(host, ct);
                 var delta = outcome.Delta;
                 var change = delta?.SilverChange ?? 0;

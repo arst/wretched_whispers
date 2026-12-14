@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using WretchedWhispers.Engine.Models;
 using WretchedWhispers.Engine.Services;
 using WretchedWhispers.Infrastructure.Persistence;
+using Xunit;
 
 namespace WretchedWhispers.Evals.Harness;
 
@@ -34,6 +35,10 @@ public sealed record TurnOutcome(
 {
     /// <summary>The names of <see cref="Calls"/>, in call order.</summary>
     public IReadOnlyList<string> ToolCalls { get; } = Calls.Select(c => c.Name).ToList();
+
+    /// <summary>Fails with the whole error. Assert.Null prints fifty characters of a string, which ends
+    /// before the cause: "An error occurred while processing your action (Ag"···</summary>
+    public void AssertNoError() => Assert.True(Error is null, Error);
 }
 
 /// <summary>

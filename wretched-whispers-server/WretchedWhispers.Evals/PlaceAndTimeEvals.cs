@@ -185,11 +185,11 @@ public partial class PlaceAndTimeEvals
             await using var host = await createHost(client);
             var before = await ClockAsync(host, ct);
             foreach (var earlier in earlierTurns ?? [])
-                Assert.Null((await host.CreateTurnRunner().RunTurnAsync(earlier, ct)).Error);
+                (await host.CreateTurnRunner().RunTurnAsync(earlier, ct)).AssertNoError();
             if (forcedCall is { } call) client.ForceNextCall(call.Tool, call.Arguments);
 
             var outcome = await host.CreateTurnRunner().RunTurnAsync(playerMessage, ct);
-            Assert.Null(outcome.Error);
+            outcome.AssertNoError();
 
             var (place, day, hour) = await ClockAsync(host, ct);
             runs.Add(new After(place, day, hour, (day - before.Day) * 24 + hour - before.Hour, outcome));
