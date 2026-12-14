@@ -16,6 +16,12 @@ updates:
       nuget-patch-minor:
         patterns: ["*"]
         update-types: ["patch", "minor"]
+    # These move by hand, together with Microsoft.Extensions.AI: its OpenAI adapter reads the SDK's
+    # internals and is built against one SDK version, and CI cannot see the two drift (it runs no
+    # model). See the pin in Directory.Packages.props.
+    ignore:
+      - dependency-name: "OpenAI"
+      - dependency-name: "Microsoft.Agents.AI*"
   - package-ecosystem: github-actions
     directory: /
     schedule:
