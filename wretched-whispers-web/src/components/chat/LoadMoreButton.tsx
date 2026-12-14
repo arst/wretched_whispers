@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useState } from "react";
 import { useSessionStore } from "@/stores/sessionStore";
 import { apiFetch } from "@/lib/api";
 
@@ -22,20 +22,18 @@ export default function LoadMoreButton({
   const messages = useSessionStore((s) => s.messages);
   const totalMessages = useSessionStore((s) => s.totalMessages);
 
-  // Track which page of older messages to fetch next
-  const nextPageRef = useRef<number | null>(null);
-
-  // Initialize page ref: calculate the page number just before the currently loaded messages
-  if (nextPageRef.current === null && totalMessages > 0) {
+  // Which page of older messages to fetch next: the one just before the messages loaded with the
+  // session, worked out once. Messages told since then are not in the total.
+  const [nextPage, setNextPage] = useState<number | null>(null);
+  if (nextPage === null && totalMessages > 0) {
     const olderCount = totalMessages - messages.length;
-    nextPageRef.current =
-      olderCount > 0 ? Math.ceil(olderCount / PAGE_SIZE) : 0;
+    setNextPage(olderCount > 0 ? Math.ceil(olderCount / PAGE_SIZE) : 0);
   }
 
   if (!hasMoreMessages) return null;
 
   async function handleLoadMore() {
-    if (!nextPageRef.current || nextPageRef.current <= 0) return;
+    if (!nextPage || nextPage <= 0) return;
 
     const store = useSessionStore.getState();
     store.setLoadingMore(true);
@@ -43,13 +41,13 @@ export default function LoadMoreButton({
 
     try {
       const res = await apiFetch(
-        `/sessions/${sessionId}/messages?page=${nextPageRef.current}&pageSize=${PAGE_SIZE}`,
+        `/sessions/${sessionId}/messages?page=${nextPage}&pageSize=${PAGE_SIZE}`,
       );
       if (!res.ok) throw new Error("Failed to load messages");
 
       const data = await res.json();
       store.prependMessages(data.messages, data.totalMessages);
-      nextPageRef.current = nextPageRef.current - 1;
+      setNextPage(nextPage - 1);
       onLoadComplete();
     } catch {
       store.setLoadingMore(false);
