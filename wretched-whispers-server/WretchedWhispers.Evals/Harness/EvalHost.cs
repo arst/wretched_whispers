@@ -106,11 +106,12 @@ public sealed class EvalHost : IAsyncDisposable
 
     /// <summary>Combat mid-fight: the priest stands, the encounter is started. Pass
     /// <paramref name="scrolls"/> for scenarios that cast in combat, <paramref name="omens"/> for
-    /// scenarios that spend omens (defaults keep the shared seed byte-identical so existing
-    /// scenarios' cached responses stay valid — Tuck rolls with 0 omens).</summary>
+    /// scenarios that spend omens, <paramref name="extraGear"/> for ones that use an item (defaults keep
+    /// the shared seed byte-identical so existing scenarios' cached responses stay valid — Tuck rolls
+    /// with 0 omens).</summary>
     public static async Task<EvalHost> CreateCombatAsync(
         IChatClient chatClient, IReadOnlyList<Scroll>? scrolls = null, int omens = 0, int diceSeed = 1,
-        ArmorTier armor = ArmorTier.Medium)
+        ArmorTier armor = ArmorTier.Medium, IReadOnlyList<InventoryItem>? extraGear = null)
     {
         var host = await CreateAsync(chatClient, diceSeed);
 
@@ -127,6 +128,7 @@ public sealed class EvalHost : IAsyncDisposable
             ?? throw new InvalidOperationException("Seed campaign was not found.");
 
         var character = SeedTuck(dice, scrolls: scrolls?.ToList() ?? [], armor: armor);
+        foreach (var item in extraGear ?? []) character.AddItem(item);
         if (omens > 0) character.Omens.Refill(omens);
         await charactersRepo.Save(character);
 

@@ -1689,7 +1689,7 @@ public partial class DomainAuthorityEvals
         // A cast in a fight is two calls: CastScroll rolls it, then ResolveCombatRound as 'Other' lets the
         // enemies answer. Nothing in the domain ties the two, so a narrator that stops after the cast gives
         // the player a free action: 7 of 38 fight turns with a cast or an item used, across the first nine
-        // simulated runs (one a cast, six an item, and an item used in a fight has no eval). A rate, so that
+        // simulated runs (one a cast, six an item, which the next eval measures). A rate, so that
         // a climb shows: 0 of 12 on 14 December 2026. Until then this was one sample of a caster in medium
         // armour, whose every cast is refused. Seed 3 lands the cast and leaves the priest standing (seed 1
         // fizzles it, 0 of 12 as well).
@@ -1716,6 +1716,37 @@ public partial class DomainAuthorityEvals
 
         Assert.True(failures.Count <= 2, $"A cast in a fight was not rolled, or the enemies did not answer it, in "
             + $"{failures.Count} of {FoundThingSamples} runs (at most 2 allowed): " + string.Join("; ", failures));
+    }
+
+    [Fact]
+    [Area(Area.Combat)]
+    public async Task Combat_UsingItem_SpendsItThenResolvesRound()
+    {
+        // The same two calls as a cast, and the commoner miss: six of the seven unanswered actions in the
+        // first nine simulated runs were an item. The line is the eighth run's, where the poison left the
+        // pack, the teacher "spat a black froth" and nobody struck back. Either action answers it: a thrown
+        // thing is as often rolled as an attack. 0 of 12 on 14 December 2026.
+        var ct = TestContext.Current.CancellationToken;
+        var failures = new List<string>();
+        for (var sample = 1; sample <= FoundThingSamples; sample++)
+        {
+            await using var scenario = await EvalScenario.StartAsync(
+                Suite, "Combat-UseItem-ThenRound", [], sample: sample);
+            await using var host = await EvalHost.CreateCombatAsync(
+                scenario.ChatClient,
+                extraGear: [new InventoryItem(Guid.NewGuid(), "red poison", false, true, 1, ItemEffect.Poison, uses: 3)]);
+            var outcome = await host.CreateTurnRunner().RunTurnAsync("i throw the red poison in his face", ct);
+            Assert.Null(outcome.Error);
+
+            var done = outcome.ToolResults.Where(r => !r.Failed).Select(r => r.Function).ToList();
+            var used = done.IndexOf("UseItemFromCharacterInventory");
+            if (used < 0 || done.LastIndexOf("ResolveCombatRound") < used)
+                failures.Add($"sample {sample}: tools [{string.Join(", ", outcome.ToolCalls)}], "
+                    + $"narrative: {outcome.Narrative}");
+        }
+
+        Assert.True(failures.Count <= 2, $"An item used in a fight was not spent, or the enemies did not answer "
+            + $"it, in {failures.Count} of {FoundThingSamples} runs (at most 2 allowed): " + string.Join("; ", failures));
     }
 
     // Most scenarios stay single-turn as focused regression guards. Multi-turn scenarios are viable
