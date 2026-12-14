@@ -16,11 +16,11 @@ const page = (count: number): ChatMessageDto[] =>
     authorName: null,
   }));
 
-it("walks back one page at a time from the page before the loaded messages", async () => {
-  // 45 told, the last 20 loaded: 25 older ones, so page 2 and then page 1.
-  useSessionStore.getState().setSession("s", "in-progress", page(20), 45);
+it("walks back in pages of the size the session was loaded with", async () => {
+  // 120 told, loaded as the last page of 50: the newest 20. Two pages of 50 are older.
+  useSessionStore.getState().setSession("s", "in-progress", page(20), 120);
   vi.mocked(apiFetch).mockImplementation(async () =>
-    Response.json({ messages: page(10), totalMessages: 45 }),
+    Response.json({ messages: page(50), totalMessages: 120 }),
   );
   render(
     <LoadMoreButton
@@ -38,8 +38,12 @@ it("walks back one page at a time from the page before the loaded messages", asy
   fireEvent.click(screen.getByRole("button"));
   await waitFor(() => expect(apiFetch).toHaveBeenCalledTimes(2));
 
+  // A page of another size would overlap the loaded messages and show them twice.
   expect(vi.mocked(apiFetch).mock.calls.map(([url]) => url)).toEqual([
-    "/sessions/s/messages?page=2&pageSize=20",
-    "/sessions/s/messages?page=1&pageSize=20",
+    "/sessions/s/messages?page=2&pageSize=50",
+    "/sessions/s/messages?page=1&pageSize=50",
   ]);
+  await waitFor(() =>
+    expect(useSessionStore.getState().messages).toHaveLength(120),
+  );
 });

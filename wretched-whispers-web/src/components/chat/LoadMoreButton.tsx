@@ -1,10 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { useSessionStore } from "@/stores/sessionStore";
+import { MESSAGE_PAGE_SIZE, useSessionStore } from "@/stores/sessionStore";
 import { apiFetch } from "@/lib/api";
-
-const PAGE_SIZE = 20;
 
 interface LoadMoreButtonProps {
   sessionId: string;
@@ -27,7 +25,7 @@ export default function LoadMoreButton({
   const [nextPage, setNextPage] = useState<number | null>(null);
   if (nextPage === null && totalMessages > 0) {
     const olderCount = totalMessages - messages.length;
-    setNextPage(olderCount > 0 ? Math.ceil(olderCount / PAGE_SIZE) : 0);
+    setNextPage(olderCount > 0 ? Math.ceil(olderCount / MESSAGE_PAGE_SIZE) : 0);
   }
 
   if (!hasMoreMessages) return null;
@@ -41,7 +39,7 @@ export default function LoadMoreButton({
 
     try {
       const res = await apiFetch(
-        `/sessions/${sessionId}/messages?page=${nextPage}&pageSize=${PAGE_SIZE}`,
+        `/sessions/${sessionId}/messages?page=${nextPage}&pageSize=${MESSAGE_PAGE_SIZE}`,
       );
       if (!res.ok) throw new Error("Failed to load messages");
 
