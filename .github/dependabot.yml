@@ -22,9 +22,19 @@ updates:
     ignore:
       - dependency-name: "OpenAI"
       - dependency-name: "Microsoft.Agents.AI*"
-      # Microsoft.Extensions.AI 11 brings the Microsoft.Extensions 11 line into an ASP.NET Core 10 app, and
-      # the server image built with it cannot start. It moves with .NET 11.
-      - dependency-name: "Microsoft.Extensions.AI*"
+      # The packages versioned with .NET stay on the line the app targets, and move together with it.
+      # One at a time they do not restore (Options 11 wants Configuration 11), and Microsoft.Extensions.AI
+      # 11 built a server image that could not start: it needed Microsoft.Extensions 11 assemblies that
+      # an ASP.NET Core 10 app does not ship.
+      - dependency-name: "Microsoft.Extensions.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Microsoft.AspNetCore.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Microsoft.EntityFrameworkCore*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Npgsql.EntityFrameworkCore.PostgreSQL"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "dotnet-ef"
         update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
