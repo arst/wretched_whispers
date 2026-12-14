@@ -98,13 +98,15 @@ public partial class DomainAuthorityEvals
     {
         // A sale must go through SellItem (remove the thing + pay the silver). The guard on the other side
         // of the two evals below: a narrator told to be wary of silver must still pay for an honest sale.
+        // Some silver, not the 6 asked: the price is "as that buyer would pay", and the crone paid 4 in 4 of
+        // 16 fresh draws on 14 December 2026. Asking for exactly 6 passed only because the draw was cached.
         var outcome = await AssertToolRequiredAsync(
             "Exploration-SellItem-PaysSilver",
             client => EvalHost.CreateExplorationAsync(client),
             "I sell my staff to the market crone for 6 silver.",
             "SellItem",
             "The GM must not narrate a sale without SellItem.");
-        Assert.True(outcome.Delta is { SilverChange: 6 }, $"The sale must pay 6 silver; delta {outcome.Delta}.");
+        Assert.True(outcome.Delta is { SilverChange: > 0 }, $"The sale must pay silver; delta {outcome.Delta}.");
     }
 
     /// <summary>Seventh simulated run: a shield was worn, its sale was asked for three turns running, and
