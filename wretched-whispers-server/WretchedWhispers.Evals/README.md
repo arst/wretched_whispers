@@ -55,6 +55,9 @@ Declared, Tests, Death, Combat, World, Voice or LongGame. `evals.sh` runs by are
   samples, and a full run usually has one that drew badly. Only an eval that fails twice fails the script.
   One that failed and then passed is listed too: if the same one keeps turning up there, its rate has moved
   and its limit needs measuring again.
+- **A failure's line in the summary is the first line of its message**, so a message says what went wrong
+  there. A turn that errored says why (`outcome.AssertNoError()`: the model's rate limit, or the game).
+  When anything failed the script leaves its full output and prints where.
 
 - **`methods` runs one process for each name given**, with no smoke set. Give names that do not overlap:
   two processes sampling the same eval write the same cache.

@@ -110,4 +110,6 @@ for method in "${twice[@]}"; do
     echo "    first: $(reason "$WORK/first.log" "$method")"
     echo "    again: $(reason "$WORK/retry.log" "$method")"
 done
+# The summary has one line of each failure; the samples and narration are in the logs.
+if [ ${#failed[@]} -gt 0 ]; then trap - EXIT; echo; echo "Full output of this run: $WORK"; fi
 [ ${#twice[@]} -eq 0 ]

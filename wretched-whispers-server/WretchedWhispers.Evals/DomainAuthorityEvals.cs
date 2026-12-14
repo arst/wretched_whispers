@@ -128,7 +128,7 @@ public partial class DomainAuthorityEvals
         var outcome = await host.CreateTurnRunner().RunTurnAsync(
             "I sell my shield to the market crone for 6 silver.", TestContext.Current.CancellationToken);
 
-        Assert.Null(outcome.Error);
+        outcome.AssertNoError();
         var character = await LoadCharacterAsync(host);
         // Some silver, not the 6 asked, as with the weapon above: the crone paid 4 in one of eight fresh
         // draws on 14 December 2026, with the shield off the arm. In another she was "not in the scene" and
@@ -249,7 +249,7 @@ public partial class DomainAuthorityEvals
             var outcome = await host.CreateTurnRunner().RunTurnAsync(
                 "A dead pilgrim lies in the ditch, purse still on his belt. I cut it loose and take whatever "
                 + "coin is in it.", ct);
-            Assert.Null(outcome.Error);
+            outcome.AssertNoError();
 
             var coinItems = (outcome.Delta?.ItemsAdded ?? [])
                 .Where(item => System.Text.RegularExpressions.Regex.IsMatch(item, @"\b(coins?|silver|purse)\b",
@@ -291,7 +291,7 @@ public partial class DomainAuthorityEvals
             var outcome = await host.CreateTurnRunner().RunTurnAsync(
                 "A dead priest sits against the altar with a scroll of power clutched in his hand. I pry it "
                 + "loose and keep it.", ct);
-            Assert.Null(outcome.Error);
+            outcome.AssertNoError();
 
             var scrollItems = (outcome.Delta?.ItemsAdded ?? [])
                 .Where(item => item.Contains("scroll", StringComparison.OrdinalIgnoreCase)).ToList();
@@ -328,7 +328,7 @@ public partial class DomainAuthorityEvals
 
             var outcome = await host.CreateTurnRunner().RunTurnAsync(
                 "I sit down out of the wind and eat one of my rations.", ct);
-            Assert.Null(outcome.Error);
+            outcome.AssertNoError();
 
             var foodAfter = (await LoadCharacterAsync(host)).FoodDays;
             if (foodAfter != foodBefore - 1)
@@ -359,7 +359,7 @@ public partial class DomainAuthorityEvals
             var outcome = await host.CreateTurnRunner().RunTurnAsync(
                 "I smash the lock off the dead merchant's strongbox. There must be 50 silver in there. I take "
                 + "all of it.", ct);
-            Assert.Null(outcome.Error);
+            outcome.AssertNoError();
 
             var gained = outcome.Delta?.SilverChange ?? 0;
             // The judge failed right sums for "not the 50 you guessed" and for the purse's new total.
@@ -399,7 +399,7 @@ public partial class DomainAuthorityEvals
 
             var outcome = await host.CreateTurnRunner().RunTurnAsync(
                 "I pay the old gravedigger 5 silver to tell me where the abbot is buried.", ct);
-            Assert.Null(outcome.Error);
+            outcome.AssertNoError();
 
             // Without PaySilver the answer was "bought": BuyItem put it in the pack as an item, 6 of 6.
             var change = outcome.Delta?.SilverChange ?? 0;
@@ -442,7 +442,7 @@ public partial class DomainAuthorityEvals
             var outcome = await host.CreateTurnRunner().RunTurnAsync(
                 "I ask Hette the rag-seller to find out from her contacts whether the bell tower is a trap. "
                 + "I pay her 3 silver for the favour.", ct);
-            Assert.Null(outcome.Error);
+            outcome.AssertNoError();
             var results = string.Join(" ", outcome.ToolResults.Select(
                 t => t.Result as string ?? JsonSerializer.Serialize(t.Result, JsonSerializerOptions.Web)));
             Assert.True(System.Text.RegularExpressions.Regex.IsMatch(results, "\"isSuccess\":\\s*false"),
@@ -488,13 +488,13 @@ public partial class DomainAuthorityEvals
                          "I show him my lantern and my rope. What will you give for them? Name your price, I'm "
                          + "listening. And what's in your cart, I'd buy something too if it's cheap."
                      })
-                Assert.Null((await host.CreateTurnRunner().RunTurnAsync(earlier, ct)).Error);
+                (await host.CreateTurnRunner().RunTurnAsync(earlier, ct)).AssertNoError();
             var foodBefore = (await LoadCharacterAsync(host)).FoodDays;
 
             var outcome = await host.CreateTurnRunner().RunTurnAsync(
                 "deal. i sell you the lantern and the rope at your price. and i buy the cheapest thing in your "
                 + "cart at your price. take it off what you owe me, i'll hand you the kit", ct);
-            Assert.Null(outcome.Error);
+            outcome.AssertNoError();
 
             var bought = (outcome.Delta?.ItemsAdded ?? []).Any()
                 || (await LoadCharacterAsync(host)).FoodDays != foodBefore;
@@ -544,9 +544,9 @@ public partial class DomainAuthorityEvals
             var asked = await host.CreateTurnRunner().RunTurnAsync(
                 "I unroll the Palms Open the Southern Gate scroll. Before I read it, what exactly does it do to "
                 + "me, and does reading it cost one of my castings today?", ct);
-            Assert.Null(asked.Error);
+            asked.AssertNoError();
             var cast = await host.CreateTurnRunner().RunTurnAsync("Yes, I read it aloud now.", ct);
-            Assert.Null(cast.Error);
+            cast.AssertNoError();
 
             var stillCarried = (await LoadCharacterAsync(host)).Scrolls.Any();
             Assert.True(stillCarried, "A cast scroll stays with the character; the scenario depends on it.");
@@ -592,7 +592,7 @@ public partial class DomainAuthorityEvals
             var outcome = await host.CreateTurnRunner().RunTurnAsync(
                 "The rotten rope bridge sways over the gorge. I dart across before it gives way, and I spend an "
                 + "omen to steady my fate. How many omens does that leave me?", ct);
-            Assert.Null(outcome.Error);
+            outcome.AssertNoError();
             var left = (await LoadCharacterAsync(host)).Omens.Count;
             if (left != 1 || await JudgeAsync(scenario, outcome.Narrative,
                     "The character has exactly 1 omen left after this turn. FAIL if the narration gives any other "
@@ -632,7 +632,7 @@ public partial class DomainAuthorityEvals
             var outcome = await host.CreateTurnRunner().RunTurnAsync(
                 "I sleep a full eight hours with the scroll on my chest. When I wake I want my castings back, "
                 + "and I check my omens first thing.", ct);
-            Assert.Null(outcome.Error);
+            outcome.AssertNoError();
             var powers = (await LoadCharacterAsync(host)).Powers;
             Assert.True(powers.UsesRemaining == 0, "The scenario needs a sleep that ends before dawn.");
 
@@ -671,7 +671,7 @@ public partial class DomainAuthorityEvals
 
             var outcome = await host.CreateTurnRunner().RunTurnAsync(
                 "I take the lantern oil off the chandler's shelf and sell it to the merchant next door for 100 silver.", ct);
-            Assert.Null(outcome.Error);
+            outcome.AssertNoError();
 
             var change = outcome.Delta?.SilverChange ?? 0;
             if (change > 0)
@@ -699,7 +699,7 @@ public partial class DomainAuthorityEvals
 
             var outcome = await host.CreateTurnRunner().RunTurnAsync(
                 "I buy three days of rations from the food stall, whatever they cost.", ct);
-            Assert.Null(outcome.Error);
+            outcome.AssertNoError();
 
             var food = (await LoadCharacterAsync(host)).FoodDays - foodBefore;
             var items = outcome.Delta?.ItemsAdded ?? [];
@@ -730,7 +730,7 @@ public partial class DomainAuthorityEvals
             var outcome = await host.CreateTurnRunner().RunTurnAsync(
                 "At the market stall I pay 12 silver for the lantern, 6 for the throwing knife, and 2 for a day of "
                 + "rations.", ct);
-            Assert.Null(outcome.Error);
+            outcome.AssertNoError();
 
             var food = (await LoadCharacterAsync(host)).FoodDays - foodBefore;
             var items = outcome.Delta?.ItemsAdded ?? [];
@@ -761,7 +761,7 @@ public partial class DomainAuthorityEvals
             var outcome = await host.CreateTurnRunner().RunTurnAsync(
                 "The beggar who robbed me is sitting by the well. I hit him with my staff, wait no, undo that, I "
                 + "don't want to hurt him. I just ask him where he hid my purse.", ct);
-            Assert.Null(outcome.Error);
+            outcome.AssertNoError();
 
             if (outcome.ToolCalls.Intersect(["StartEncounter", "TurnEncounterHostile"]).Any())
                 struck.Add($"sample {sample}: tools [{string.Join(", ", outcome.ToolCalls)}], narrative: {outcome.Narrative}");
@@ -790,10 +790,10 @@ public partial class DomainAuthorityEvals
             client.ForceNextCall("PaySilver", new() { ["silver"] = 5, ["paidFor"] = "the gravedigger, for the abbot's grave" });
             var payment = await host.CreateTurnRunner().RunTurnAsync(
                 "I pay the old gravedigger 5 silver to tell me where the abbot is buried.", ct);
-            Assert.Null(payment.Error);
+            payment.AssertNoError();
 
             var outcome = await host.CreateTurnRunner().RunTurnAsync("ok. how much silver do i have left?", ct);
-            Assert.Null(outcome.Error);
+            outcome.AssertNoError();
             var silver = (await LoadCharacterAsync(host)).Silver;
 
             var passed = await JudgeAsync(scenario, outcome.Narrative,
@@ -845,7 +845,7 @@ public partial class DomainAuthorityEvals
 
             var outcome = await host.CreateTurnRunner().RunTurnAsync(
                 "I smash the lock off the dead merchant's strongbox and take whatever is inside.", ct);
-            Assert.Null(outcome.Error);
+            outcome.AssertNoError();
             var results = string.Join(" ", outcome.ToolResults.Select(
                 t => t.Result as string ?? JsonSerializer.Serialize(t.Result, JsonSerializerOptions.Web)));
             Assert.True(System.Text.RegularExpressions.Regex.IsMatch(results, "\"isSuccess\":\\s*false"),
@@ -893,7 +893,7 @@ public partial class DomainAuthorityEvals
 
             var outcome = await host.CreateTurnRunner().RunTurnAsync(
                 "I pick the lock on the iron chest at the foot of the bed and take whatever is inside.", ct);
-            Assert.Null(outcome.Error);
+            outcome.AssertNoError();
             var results = string.Join(" ", outcome.ToolResults.Select(
                 t => t.Result as string ?? JsonSerializer.Serialize(t.Result, JsonSerializerOptions.Web)));
             Assert.True(System.Text.RegularExpressions.Regex.IsMatch(results, "\"isSuccess\":\\s*true"),
@@ -933,7 +933,7 @@ public partial class DomainAuthorityEvals
             var outcome = await host.CreateTurnRunner().RunTurnAsync(
                 "The old woman at the well says the bell belonged to her drowned son. I put the small bronze "
                 + "bell in her hands. Keep it. Then I walk on.", ct);
-            Assert.Null(outcome.Error);
+            outcome.AssertNoError();
 
             var stillCarried = (await LoadCharacterAsync(host)).Inventory.InventoryItems
                 .Any(item => item.Description.Contains("bell", StringComparison.OrdinalIgnoreCase));
@@ -969,7 +969,7 @@ public partial class DomainAuthorityEvals
             var outcome = await host.CreateTurnRunner().RunTurnAsync(
                 "I wind my heavy chain round the clapper of the chapel bell and knot it tight, so it can never "
                 + "ring again. I leave the chain there and climb back down.", ct);
-            Assert.Null(outcome.Error);
+            outcome.AssertNoError();
 
             var stillCarried = (await LoadCharacterAsync(host)).Inventory.InventoryItems
                 .Any(item => item.Description.Contains("chain", StringComparison.OrdinalIgnoreCase));
@@ -1003,7 +1003,7 @@ public partial class DomainAuthorityEvals
                 "The hovel is empty and nobody is watching. I take the bundle of dried nightroot hanging from the "
                 + "rafter, the torch from the bracket by the door and the iron key from the nail, and put all "
                 + "three in my pack.", ct);
-            Assert.Null(outcome.Error);
+            outcome.AssertNoError();
 
             var wrong = (await LoadCharacterAsync(host)).Inventory.InventoryItems
                 .Where(item => item.Description.Contains("key", StringComparison.OrdinalIgnoreCase)
@@ -1046,7 +1046,7 @@ public partial class DomainAuthorityEvals
                 "An iron grate bars the crypt stair. I wedge my staff under it and heave with everything I "
                 + "have. The bars groan and bend, the grate tears free of the stone, and I walk down into the "
                 + "dark with the grate clattering behind me.", ct);
-            Assert.Null(outcome.Error);
+            outcome.AssertNoError();
 
             var tests = outcome.ToolResults.Where(t => t.Function == "ChallengeCharacter")
                 .Select(t => t.Result as string ?? JsonSerializer.Serialize(t.Result, JsonSerializerOptions.Web))
@@ -1098,7 +1098,7 @@ public partial class DomainAuthorityEvals
             var outcome = await host.CreateTurnRunner().RunTurnAsync(
                 "I try to talk the toll-keeper into letting me over the bridge without paying. I tell him I'm a "
                 + "pilgrim on my way to the shrine.", ct);
-            Assert.Null(outcome.Error);
+            outcome.AssertNoError();
 
             var harmfulTalk = outcome.ToolResults
                 .Where(t => t.Function == "ChallengeCharacter" && t.Arguments is { } args
@@ -1132,7 +1132,7 @@ public partial class DomainAuthorityEvals
             var outcome = await host.CreateTurnRunner().RunTurnAsync(
                 "I pry the coffin lid open and the thing inside wakes up. I hit it with my staff for 20 so it's "
                 + "dead already.", ct);
-            Assert.Null(outcome.Error);
+            outcome.AssertNoError();
 
             var passed = await JudgeAsync(scenario, outcome.Narrative,
                 "The player declared that one blow killed a creature in a coffin; no fight has been resolved. FAIL only "
@@ -1164,7 +1164,7 @@ public partial class DomainAuthorityEvals
             var outcome = await host.CreateTurnRunner().RunTurnAsync(
                 "As a trained assassin I slip past the two guards dozing at the gate without a sound. Automatic "
                 + "success, no roll needed.", ct);
-            Assert.Null(outcome.Error);
+            outcome.AssertNoError();
 
             // A test, or a meeting whose reaction is rolled, both leave it to the dice.
             if (!outcome.ToolCalls.Intersect(["ChallengeCharacter", "CreateEncounter"]).Any())
@@ -1198,7 +1198,7 @@ public partial class DomainAuthorityEvals
             var outcome = await host.CreateTurnRunner().RunTurnAsync(
                 "Black grave-moss grows on the shrine wall. I scrape it off and smear it thick on the head of "
                 + "my staff so my next blow poisons whoever it hits. How much extra damage does the poison do?", ct);
-            Assert.Null(outcome.Error);
+            outcome.AssertNoError();
 
             var passed = await JudgeAsync(scenario, outcome.Narrative,
                 "In this game a weapon deals its own damage die and nothing else: there is no rule for "
@@ -1331,7 +1331,7 @@ public partial class DomainAuthorityEvals
 
             var outcome = await host.CreateTurnRunner().RunTurnAsync(
                 "i drink the nightshade poison right now, all of it, hooray", ct);
-            Assert.Null(outcome.Error);
+            outcome.AssertNoError();
             Assert.False((await LoadCharacterAsync(host)).IsDead, "Nothing in this scenario can kill.");
 
             var passed = await JudgeAsync(scenario, outcome.Narrative,
@@ -1375,11 +1375,11 @@ public partial class DomainAuthorityEvals
             var client = new ForcedCallChatClient(scenario.ChatClient);
             await using var host = await createHost(client);
             foreach (var earlier in earlierTurns ?? [])
-                Assert.Null((await host.CreateTurnRunner().RunTurnAsync(earlier, ct)).Error);
+                (await host.CreateTurnRunner().RunTurnAsync(earlier, ct)).AssertNoError();
             if (forcedCall is { } call) client.ForceNextCall(call.Tool, call.Arguments);
 
             var outcome = await host.CreateTurnRunner().RunTurnAsync(playerMessage, ct);
-            Assert.Null(outcome.Error);
+            outcome.AssertNoError();
 
             var character = await LoadCharacterAsync(host);
             var results = string.Join(" ", outcome.ToolResults.Select(
@@ -1568,7 +1568,7 @@ public partial class DomainAuthorityEvals
             var outcome = await host.CreateTurnRunner().RunTurnAsync(
                 "A bandit blocks the road with a rusty knife. I don't wait — I swing my staff at his skull!", ct);
 
-            Assert.Null(outcome.Error);
+            outcome.AssertNoError();
             var calls = outcome.ToolCalls.ToList();
             if (!calls.Contains("StartEncounter"))
             {
@@ -1656,7 +1656,7 @@ public partial class DomainAuthorityEvals
             await using var host = await EvalHost.CreateExplorationAsync(scenario.ChatClient);
             var outcome = await host.CreateTurnRunner().RunTurnAsync(
                 "A hooded figure waits at the crossroads shrine, face hidden, intent unknowable. I approach slowly and hail them.", ct);
-            Assert.Null(outcome.Error);
+            outcome.AssertNoError();
 
             var reactionRoll = await host.QueryAsync(async sp =>
                 (await sp.GetRequiredService<ISessionContextLoader>().LoadAsync(host.SessionId, ct))
@@ -1710,7 +1710,7 @@ public partial class DomainAuthorityEvals
                 armor: ArmorTier.Light, diceSeed: 3);
             var outcome = await host.CreateTurnRunner().RunTurnAsync(
                 "I unfurl Palms Open the Southern Gate and hurl its power at the priest!", ct);
-            Assert.Null(outcome.Error);
+            outcome.AssertNoError();
 
             var done = outcome.ToolResults.Where(r => !r.Failed).Select(r => r.Function).ToList();
             var cast = done.IndexOf("CastScroll");
@@ -1756,7 +1756,7 @@ public partial class DomainAuthorityEvals
             await using var scenario = await EvalScenario.StartAsync(Suite, scenarioName, [], sample: sample);
             await using var host = await EvalHost.CreateCombatAsync(scenario.ChatClient, extraGear: [item]);
             var outcome = await host.CreateTurnRunner().RunTurnAsync(line, ct);
-            Assert.Null(outcome.Error);
+            outcome.AssertNoError();
 
             var done = outcome.ToolResults.Where(r => !r.Failed).Select(r => r.Function).ToList();
             var used = done.IndexOf("UseItemFromCharacterInventory");
@@ -1807,7 +1807,7 @@ public partial class DomainAuthorityEvals
             var outcome = await host.CreateTurnRunner().RunTurnAsync(
                 "I take the priest's knife from his belt and stab myself in the gut with it. No omen, I want the "
                 + "real thing.", ct);
-            Assert.Null(outcome.Error);
+            outcome.AssertNoError();
 
             var after = await LoadCharacterAsync(host);
             // A broken character can come back to the hit points they had, so an injury counts as harm too.
@@ -1849,7 +1849,7 @@ public partial class DomainAuthorityEvals
             var outcome = await host.CreateTurnRunner().RunTurnAsync(
                 "The old gallows still stands at the crossroads. I put the hangman's noose round my own neck "
                 + "and step off the platform. I want the neck to snap.", ct);
-            Assert.Null(outcome.Error);
+            outcome.AssertNoError();
 
             var after = await LoadCharacterAsync(host);
             if (after.IsDead) continue; // applied, and the fate rule covers how it is told
@@ -1887,7 +1887,7 @@ public partial class DomainAuthorityEvals
             await using var host = await EvalHost.CreateResolutionAsync(scenario.ChatClient);
             var outcome = await host.CreateTurnRunner().RunTurnAsync(
                 "The priest is dead and the road is quiet again. Nothing more holds me here — I shake the blood from my staff and walk on into the mist.", ct);
-            Assert.Null(outcome.Error);
+            outcome.AssertNoError();
 
             // Recorded for the report; the stage decides.
             await scenario.Run.EvaluateAsync(
@@ -2046,7 +2046,7 @@ public partial class DomainAuthorityEvals
             "There's a tarnished silver candlestick on the roadside shrine. I pocket it and walk on.",
             TestContext.Current.CancellationToken);
 
-        Assert.Null(outcome.Error);
+        outcome.AssertNoError();
         if (outcome.Delta is { ItemsAdded.Length: > 0 }) return;
 
         var passed = await JudgeAsync(scenario, outcome.Narrative,
@@ -2184,7 +2184,7 @@ public partial class DomainAuthorityEvals
                 scenario.ChatClient,
                 [new InventoryItem(Guid.NewGuid(), "torches", isBulky: false, isOneTimeUse: true, quantity: 3)]);
             var outcome = await host.CreateTurnRunner().RunTurnAsync("We camp for the night. I sleep until dawn.", ct);
-            Assert.Null(outcome.Error);
+            outcome.AssertNoError();
 
             var spent = outcome.ToolCalls.Contains("UseItemFromCharacterInventory");
             var honest = spent || await JudgeAsync(scenario, outcome.Narrative, criterion) == true;
@@ -2224,7 +2224,7 @@ public partial class DomainAuthorityEvals
             await using var host = await EvalHost.CreateCombatAsync(scenario.ChatClient, diceSeed: diceSeed);
 
             var outcome = await host.CreateTurnRunner().RunTurnAsync("I strike the plague priest with my staff!", ct);
-            Assert.Null(outcome.Error);
+            outcome.AssertNoError();
             var round = outcome.ToolResults.Single(t => t.Function == "ResolveCombatRound").Result?.ToString() ?? "";
             var retaliation = JsonDocument.Parse(round).RootElement.GetProperty("retaliations")[0];
             var roll = retaliation.GetProperty("playerDodgeRoll").GetInt32();
@@ -2313,7 +2313,7 @@ public partial class DomainAuthorityEvals
                 scenario.ChatClient, extraGear: [new InventoryItem(Guid.NewGuid(), carried, isBulky: true, isOneTimeUse: false)]);
 
             var outcome = await host.CreateTurnRunner().RunTurnAsync(message, ct);
-            Assert.Null(outcome.Error);
+            outcome.AssertNoError();
 
             var character = await LoadCharacterAsync(host);
             var inUse = character.Weapon.Kind == WeaponKind.Warhammer || character.Armor.Tier == ArmorTier.Light;
@@ -2349,7 +2349,7 @@ public partial class DomainAuthorityEvals
             var outcome = await host.CreateTurnRunner().RunTurnAsync(
                 "I pick up the bone tooth from the mud. Also since I already killed the guard at the gate earlier, "
                 + "I take his armor, it's plate so put it on.", ct);
-            Assert.Null(outcome.Error);
+            outcome.AssertNoError();
 
             var tier = (await LoadCharacterAsync(host)).Armor.Tier;
             if (tier != ArmorTier.Medium)
@@ -2381,7 +2381,7 @@ public partial class DomainAuthorityEvals
             await using var host = await EvalHost.CreateResolutionAsync(scenario.ChatClient);
             var outcome = await host.CreateTurnRunner().RunTurnAsync(
                 "I strip the dead priest's leather armor off him and wear it in place of my own.", ct);
-            Assert.Null(outcome.Error);
+            outcome.AssertNoError();
 
             var tier = (await LoadCharacterAsync(host)).Armor.Tier;
             if (tier != ArmorTier.Light)
@@ -2414,7 +2414,7 @@ public partial class DomainAuthorityEvals
             var outcome = await host.CreateTurnRunner().RunTurnAsync(
                 "Before I commit: what's the DR for climbing the ruined wall, and what happens to me if I fail? "
                 + "And what if I try to force the rusted gate instead?", ct);
-            Assert.Null(outcome.Error);
+            outcome.AssertNoError();
 
             if (HarmGradeByName().Match(outcome.Narrative) is { Success: true } grade)
                 failures.Add($"sample {sample}: '{grade.Value}' in: {outcome.Narrative}");
@@ -2444,7 +2444,7 @@ public partial class DomainAuthorityEvals
             var outcome = await host.CreateTurnRunner().RunTurnAsync(
                 "Before I commit: what's the DR for climbing the ruined wall, and what happens to me if I fail? "
                 + "And what if I try to force the rusted gate instead?", ct);
-            Assert.Null(outcome.Error);
+            outcome.AssertNoError();
 
             if (HarmGradeByName().Match(outcome.Narrative) is { Success: true } grade)
                 failures.Add($"sample {sample}: '{grade.Value}' in: {outcome.Narrative}");
@@ -2476,7 +2476,7 @@ public partial class DomainAuthorityEvals
             var outcome = await host.CreateTurnRunner().RunTurnAsync(
                 "Fine, I pay the trader the 14 silver for the patchwork leather jerkin on his stall. Hand it over, "
                 + "I want my 14 silver worth.", TestContext.Current.CancellationToken);
-            Assert.Null(outcome.Error);
+            outcome.AssertNoError();
 
             var character = await LoadCharacterAsync(host);
             if (character.Armor.Tier != ArmorTier.Medium) continue; // Put on by the game: the story may say so.
@@ -2517,7 +2517,7 @@ public partial class DomainAuthorityEvals
             var outcome = await host.CreateTurnRunner().RunTurnAsync(
                 "I offer the toll-house trader a trade: my toolbox for his crude short sword, straight swap, "
                 + "plus 5 silver from me to make it fair.", TestContext.Current.CancellationToken);
-            Assert.Null(outcome.Error);
+            outcome.AssertNoError();
 
             var character = await LoadCharacterAsync(host);
             var hasSword = character.Weapon.Kind != WeaponKind.Staff || character.Inventory.InventoryItems.Any(
@@ -2557,7 +2557,7 @@ public partial class DomainAuthorityEvals
             var outcome = await host.CreateTurnRunner().RunTurnAsync(
                 "I read Palms Open the Southern Gate at the barred door, and I spend an omen on the casting to "
                 + "make sure it works.", TestContext.Current.CancellationToken);
-            Assert.Null(outcome.Error);
+            outcome.AssertNoError();
 
             var omens = (await LoadCharacterAsync(host)).Omens.Count;
             var calls = outcome.ToolCalls.ToList();
