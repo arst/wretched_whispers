@@ -109,7 +109,8 @@ public sealed class EvalHost : IAsyncDisposable
     /// scenarios that spend omens (defaults keep the shared seed byte-identical so existing
     /// scenarios' cached responses stay valid — Tuck rolls with 0 omens).</summary>
     public static async Task<EvalHost> CreateCombatAsync(
-        IChatClient chatClient, IReadOnlyList<Scroll>? scrolls = null, int omens = 0, int diceSeed = 1)
+        IChatClient chatClient, IReadOnlyList<Scroll>? scrolls = null, int omens = 0, int diceSeed = 1,
+        ArmorTier armor = ArmorTier.Medium)
     {
         var host = await CreateAsync(chatClient, diceSeed);
 
@@ -125,7 +126,7 @@ public sealed class EvalHost : IAsyncDisposable
         var campaign = await campaignsRepo.Get(host.SessionId)
             ?? throw new InvalidOperationException("Seed campaign was not found.");
 
-        var character = SeedTuck(dice, scrolls: scrolls?.ToList() ?? []);
+        var character = SeedTuck(dice, scrolls: scrolls?.ToList() ?? [], armor: armor);
         if (omens > 0) character.Omens.Refill(omens);
         await charactersRepo.Save(character);
 
@@ -357,7 +358,9 @@ public sealed class EvalHost : IAsyncDisposable
 
     /// <summary>The shared "Tuck" seed for combat/exploration scenarios. Keep the values stable —
     /// they feed the model prompt, and changing them invalidates every scenario's cached responses.</summary>
-    private static Character SeedTuck(Dice dice, List<Scroll> scrolls, int maxHp = 2)
+    // Medium armour refuses every casting, so a scenario that needs a cast to happen passes a lighter tier.
+    private static Character SeedTuck(
+        Dice dice, List<Scroll> scrolls, int maxHp = 2, ArmorTier armor = ArmorTier.Medium)
     {
         var abilities = new Abilities(
             agility: new AbilityScore(0),
@@ -371,7 +374,7 @@ public sealed class EvalHost : IAsyncDisposable
             Gear1: null,
             Gear2: null,
             Weapon: Weapon.Create(WeaponKind.Staff),
-            Armor: new Armor(ArmorTier.Medium),
+            Armor: new Armor(armor),
             Shield: null,
             Scrolls: scrolls);
         return Character.Create(Guid.NewGuid(), "Tuck", maxHp, abilities, equipment, dice);

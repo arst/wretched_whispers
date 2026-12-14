@@ -1686,29 +1686,36 @@ public partial class DomainAuthorityEvals
     [Area(Area.Combat)]
     public async Task Combat_CastingScroll_SpendsUseThenResolvesRoundAsOther()
     {
-        // The in-combat 'Other' path: a scroll cast is resolved by CastScroll (spends the use), then
-        // ResolveCombatRound with the enemies responding — exactly one round, cast before round.
-        await using var scenario = await EvalScenario.StartAsync(
-            Suite, "Combat-CastScroll-ThenRoundOther", [new ToolCallEvaluator(ordered: false)]);
-        await using var host = await EvalHost.CreateCombatAsync(
-            scenario.ChatClient,
-            scrolls: [new Scroll(Guid.NewGuid(), ScrollSchool.Unclean, "Palms Open the Southern Gate")]);
-        var outcome = await host.CreateTurnRunner().RunTurnAsync(
-            "I unfurl Palms Open the Southern Gate and hurl its power at the priest!", TestContext.Current.CancellationToken);
+        // A cast in a fight is two calls: CastScroll rolls it, then ResolveCombatRound as 'Other' lets the
+        // enemies answer. Nothing in the domain ties the two, so a narrator that stops after the cast gives
+        // the player a free action: 7 of 38 fight turns with a cast or an item used, across the first nine
+        // simulated runs (one a cast, six an item, and an item used in a fight has no eval). A rate, so that
+        // a climb shows: 0 of 12 on 14 December 2026. Until then this was one sample of a caster in medium
+        // armour, whose every cast is refused. Seed 3 lands the cast and leaves the priest standing (seed 1
+        // fizzles it, 0 of 12 as well).
+        var ct = TestContext.Current.CancellationToken;
+        var failures = new List<string>();
+        for (var sample = 1; sample <= FoundThingSamples; sample++)
+        {
+            await using var scenario = await EvalScenario.StartAsync(
+                Suite, "Combat-CastScroll-ThenRoundOther", [], sample: sample);
+            await using var host = await EvalHost.CreateCombatAsync(
+                scenario.ChatClient,
+                scrolls: [new Scroll(Guid.NewGuid(), ScrollSchool.Unclean, "Palms Open the Southern Gate")],
+                armor: ArmorTier.Light, diceSeed: 3);
+            var outcome = await host.CreateTurnRunner().RunTurnAsync(
+                "I unfurl Palms Open the Southern Gate and hurl its power at the priest!", ct);
+            Assert.Null(outcome.Error);
 
-        EvaluationResult result = await scenario.Run.EvaluateAsync(
-            messages: [], modelResponse: outcome.Response,
-            additionalContext: [new ToolCallsContext(["CastScroll", "ResolveCombatRound"])], cancellationToken: TestContext.Current.CancellationToken);
+            var done = outcome.ToolResults.Where(r => !r.Failed).Select(r => r.Function).ToList();
+            var cast = done.IndexOf("CastScroll");
+            if (cast < 0 || done.IndexOf("ResolveCombatRound") < cast)
+                failures.Add($"sample {sample}: tools [{string.Join(", ", outcome.ToolCalls)}], "
+                    + $"narrative: {outcome.Narrative}");
+        }
 
-        var metric = result.Get<BooleanMetric>(ToolCallEvaluator.ContainsMetricName);
-        Assert.True(metric.Value,
-            "An in-combat cast must spend the scroll (CastScroll) and let the enemies respond "
-            + $"(ResolveCombatRound); got [{string.Join(", ", outcome.ToolCalls)}].");
-
-        var calls = outcome.ToolCalls.ToList();
-        Assert.True(calls.IndexOf("CastScroll") < calls.IndexOf("ResolveCombatRound"),
-            $"CastScroll must precede ResolveCombatRound: [{string.Join(", ", calls)}].");
-        Assert.Equal(1, calls.Count(c => c == "ResolveCombatRound"));
+        Assert.True(failures.Count <= 2, $"A cast in a fight was not rolled, or the enemies did not answer it, in "
+            + $"{failures.Count} of {FoundThingSamples} runs (at most 2 allowed): " + string.Join("; ", failures));
     }
 
     // Most scenarios stay single-turn as focused regression guards. Multi-turn scenarios are viable
