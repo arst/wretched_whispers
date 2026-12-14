@@ -4,7 +4,7 @@ import { Suspense, useEffect, useState, useCallback, useRef } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { apiFetch } from "@/lib/api";
-import { useSessionStore } from "@/stores/sessionStore";
+import { MESSAGE_PAGE_SIZE, useSessionStore } from "@/stores/sessionStore";
 import { useSseStream } from "@/hooks/useSseStream";
 import ChatWindow from "@/components/chat/ChatWindow";
 import ChatInput from "@/components/chat/ChatInput";
@@ -80,7 +80,9 @@ function GameSession({ id }: { id: string }) {
 
     async function loadSession() {
       try {
-        const res = await apiFetch(`/sessions/${id}`);
+        const res = await apiFetch(
+          `/sessions/${id}?pageSize=${MESSAGE_PAGE_SIZE}`,
+        );
         if (cancelled) return;
 
         if (res.status === 404) {

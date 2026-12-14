@@ -63,6 +63,11 @@ interface SessionState {
   setLoadingMore: (loading: boolean) => void;
 }
 
+// One size for the page a session loads with and the pages "load earlier" walks back through. Pages are
+// counted from the oldest message, so two sizes overlap: at 50 and 20, a chronicle of 52 showed its last
+// two messages twice.
+export const MESSAGE_PAGE_SIZE = 50;
+
 function message(
   role: Message["role"],
   content: string,
