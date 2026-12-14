@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { apiFetch, apiErrorMessage } from "@/lib/api";
 import type { SessionPreviewDto, CreateSessionResponse } from "@/types/api";
@@ -18,40 +18,37 @@ export default function SessionsPage() {
   const [pickerOpen, setPickerOpen] = useState(false);
   const router = useRouter();
 
-  const loadSessions = useCallback(async () => {
-    setLoading(true);
-    setError("");
-
-    try {
-      const res = await apiFetch("/sessions");
-      if (!res.ok) {
-        throw new Error(`Failed to load sessions (${res.status})`);
-      }
-      const data: SessionPreviewDto[] = await res.json();
-      // Sort by lastPlayed descending (most recent first)
-      data.sort((a, b) => {
-        if (!a.lastPlayed && !b.lastPlayed) return 0;
-        if (!a.lastPlayed) return 1;
-        if (!b.lastPlayed) return -1;
-        return (
-          new Date(b.lastPlayed).getTime() - new Date(a.lastPlayed).getTime()
-        );
-      });
-      setSessions(data);
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "The void swallowed your sessions.",
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
   useEffect(() => {
+    async function loadSessions() {
+      try {
+        const res = await apiFetch("/sessions");
+        if (!res.ok) {
+          throw new Error(`Failed to load sessions (${res.status})`);
+        }
+        const data: SessionPreviewDto[] = await res.json();
+        // Sort by lastPlayed descending (most recent first)
+        data.sort((a, b) => {
+          if (!a.lastPlayed && !b.lastPlayed) return 0;
+          if (!a.lastPlayed) return 1;
+          if (!b.lastPlayed) return -1;
+          return (
+            new Date(b.lastPlayed).getTime() - new Date(a.lastPlayed).getTime()
+          );
+        });
+        setSessions(data);
+      } catch (err) {
+        setError(
+          err instanceof Error
+            ? err.message
+            : "The void swallowed your sessions.",
+        );
+      } finally {
+        setLoading(false);
+      }
+    }
+
     loadSessions();
-  }, [loadSessions]);
+  }, []);
 
   async function handleCreateSession({
     characterName,
