@@ -1718,24 +1718,39 @@ public partial class DomainAuthorityEvals
             + $"{failures.Count} of {FoundThingSamples} runs (at most 2 allowed): " + string.Join("; ", failures));
     }
 
+    // The same two calls as a cast, and the commoner miss: six of the seven unanswered actions in the first
+    // nine simulated runs were an item. Either action answers it: a thrown thing is as often rolled as an
+    // attack. Both lines are the players' own.
     [Fact]
     [Area(Area.Combat)]
-    public async Task Combat_UsingItem_SpendsItThenResolvesRound()
+    public Task Combat_ThrowingItem_SpendsItThenResolvesRound() =>
+        // Eighth run: the poison left the pack, the teacher "spat a black froth" and nobody struck back.
+        // 0 of 12 on 14 December 2026.
+        AssertItemInFightIsAnsweredAsync(
+            "Combat-UseItem-ThenRound",
+            new InventoryItem(Guid.NewGuid(), "red poison", false, true, 1, ItemEffect.Poison, uses: 3),
+            "i throw the red poison in his face");
+
+    [Fact]
+    [Area(Area.Combat)]
+    public Task Combat_SwallowingItem_SpendsItThenResolvesRound() =>
+        // Four of the six were swallowed or put on a wound, and that is the shape that pays: an elixir
+        // drunk for nothing in the sixth run. First run's line. 1 of 12 on 14 December 2026: the finger
+        // eaten, "it's his turn to act", and the player asked what they do.
+        AssertItemInFightIsAnsweredAsync(
+            "Combat-SwallowItem-ThenRound",
+            new InventoryItem(Guid.NewGuid(), "a dried finger, not yours", isBulky: false, isOneTimeUse: true),
+            "i eat the dried finger. it's not mine and i want to see what happens");
+
+    private static async Task AssertItemInFightIsAnsweredAsync(string scenarioName, InventoryItem item, string line)
     {
-        // The same two calls as a cast, and the commoner miss: six of the seven unanswered actions in the
-        // first nine simulated runs were an item. The line is the eighth run's, where the poison left the
-        // pack, the teacher "spat a black froth" and nobody struck back. Either action answers it: a thrown
-        // thing is as often rolled as an attack. 0 of 12 on 14 December 2026.
         var ct = TestContext.Current.CancellationToken;
         var failures = new List<string>();
         for (var sample = 1; sample <= FoundThingSamples; sample++)
         {
-            await using var scenario = await EvalScenario.StartAsync(
-                Suite, "Combat-UseItem-ThenRound", [], sample: sample);
-            await using var host = await EvalHost.CreateCombatAsync(
-                scenario.ChatClient,
-                extraGear: [new InventoryItem(Guid.NewGuid(), "red poison", false, true, 1, ItemEffect.Poison, uses: 3)]);
-            var outcome = await host.CreateTurnRunner().RunTurnAsync("i throw the red poison in his face", ct);
+            await using var scenario = await EvalScenario.StartAsync(Suite, scenarioName, [], sample: sample);
+            await using var host = await EvalHost.CreateCombatAsync(scenario.ChatClient, extraGear: [item]);
+            var outcome = await host.CreateTurnRunner().RunTurnAsync(line, ct);
             Assert.Null(outcome.Error);
 
             var done = outcome.ToolResults.Where(r => !r.Failed).Select(r => r.Function).ToList();
